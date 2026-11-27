@@ -1,9 +1,9 @@
 /* TravelFX service worker — offline shell */
-const CACHE = "travelfx-v4";
+const CACHE = "travelfx-v5";
 const ASSETS = [
   "./",
   "./index.html",
-  "./auto-backup.js",
+  "./auto-backup-files.js",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",

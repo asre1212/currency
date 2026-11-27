@@ -596,6 +596,7 @@
 
       <div class="card">
         <h2>Data — phone transfer & backup</h2>
+<button class="btn btn-secondary btn-block" id="autoBackupButton" type="button" hidden>Auto Backup</button>
         <div class="meta-line">Settings stay on this iPhone. Use these to move them.</div>
         <div style="height:10px"></div>
         <div class="btn-grid">
@@ -664,6 +665,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="./auto-backup.js"></script>
 <script>
 /* ============================================================
    TravelFX — single-file currency converter for travelers
@@ -750,6 +752,18 @@ const defaultState = {
 let state = loadState();
 let rates = loadRates();
 
+const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelFX",
+read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
+  validate(data) {
+    if (!data || !Array.isArray(data.pinned) || !data.pinned.every(code => typeof code === "string" && Object.hasOwn(CURRENCIES, code)) || !Object.hasOwn(CURRENCIES, data.selectedCurrency) || !["USD2FX","FX2USD"].includes(data.direction) || typeof data.amount !== "string" || typeof data.pinAmount !== "string" || !["taxRate","vatRate","defTaxRate","defVat"].every(key => Number.isFinite(data[key]))) throw Error("Invalid TravelFX backup.");
+    return Object.fromEntries(Object.keys(defaultState).map(key => [key, data[key]]));
+  },
+  apply(data) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; render(); updateRatesMeta(); return true;
+  }
+});
+{ const button = document.getElementById("autoBackupButton");
+if (button && autoBackup) { button.hidden = false; button.addEventListener("click", () => autoBackup.open()); } }
 /* STORAGE */
 function loadState() {
   try {
@@ -759,7 +773,10 @@ function loadState() {
   } catch { return { ...defaultState }; }
 }
 function saveState() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    autoBackup?.capture();
+  } catch {}
 }
 function loadRates() {
   try {

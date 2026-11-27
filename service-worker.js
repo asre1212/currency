@@ -1,8 +1,9 @@
 /* TravelFX service worker — offline shell */
-const CACHE = "travelfx-v3";
+const CACHE = "travelfx-v4";
 const ASSETS = [
   "./",
   "./index.html",
+  "./auto-backup.js",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",
@@ -14,7 +15,10 @@ const ASSETS = [
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS).catch(() => {}))
+    caches.open(CACHE).then(async c => {
+      await c.addAll(ASSETS.filter(path => !path.startsWith("https://")));
+      await c.add(ASSETS.find(path => path.startsWith("https://"))).catch(() => {});
+    })
   );
   self.skipWaiting();
 });

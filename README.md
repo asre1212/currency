@@ -65,7 +65,7 @@ No analytics. No accounts. Rate requests go directly from your browser to
 The app remains buildless. Development dependencies are used only for tests:
 
 ```sh
-npm ci --ignore-scripts
+npm install --ignore-scripts --no-package-lock
 npm test
 CHROMIUM_PATH=/path/to/chromium node tests/service-worker-ui.cjs
 CHROMIUM_PATH=/path/to/chromium node tests/startup-excel-ui.cjs
@@ -92,3 +92,15 @@ request deadline restores the controls and keeps good cached rates on timeout.
 Live responses must contain a supported foreign rate; legacy stored/imported
 rate-table formats keep their existing validation rules. Provider timestamps
 that cannot form a valid date remain explicitly unknown.
+
+Native JSON import checks saved settings and rates before publishing the new
+model. A failed write rolls back completed writes; if recovery is refused too,
+the error asks you to retain the file and reload. This is not a cross-tab
+transaction. Missing/null rates and older partial settings retain their prior
+compatibility rules. Restored rate tables are labeled Cached. The mobile
+startup check includes actual file-input quota failure and retry.
+
+An unreadable automatic-backup folder configuration leaves manual file restore
+available and keeps its local success separate from folder attention. Both
+helper entry points retain the older TravelFX no-digest format and read-only
+legacy recovery slots; synthetic tests cover connection-metadata migration.

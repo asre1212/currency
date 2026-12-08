@@ -69,6 +69,8 @@ npm ci --ignore-scripts
 npm test
 CHROMIUM_PATH=/path/to/chromium node tests/service-worker-ui.cjs
 CHROMIUM_PATH=/path/to/chromium node tests/startup-excel-ui.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/picker-ui.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/refresh-ui.cjs
 ```
 
 Tests use local synthetic settings/rates and backup files. The browser check covers
@@ -82,3 +84,11 @@ at 320px and 390px. Its development-only SheetJS dependency is pinned to the sam
 0.18.5 version already loaded by the app; tests serve that file locally. An XLSX
 round trip here means encoding and reading the exported workbook, not a new Excel
 import feature.
+
+The picker checks use ordinary keyboard selection, pinning, Tab/Shift+Tab, Escape,
+focus return and literal empty searches at 320px/390px. Closed picker controls are
+not in the tab order. Refresh callers share one pending request; a 15-second
+request deadline restores the controls and keeps good cached rates on timeout.
+Live responses must contain a supported foreign rate; legacy stored/imported
+rate-table formats keep their existing validation rules. Provider timestamps
+that cannot form a valid date remain explicitly unknown.

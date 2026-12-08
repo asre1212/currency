@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   if (failedCore && requested === '/currency/manifest.json') {res.writeHead(503);res.end('synthetic temporary failure');return;}
   if (candidate && requested === '/currency/service-worker.js') {
     res.writeHead(200, {'Content-Type':'text/javascript','Cache-Control':'no-store'});
-    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v8','travelfx-v9'));return;
+    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v9','travelfx-v10'));return;
   }
   if (unavailable && (requested === '/currency/' || requested === '/currency/index.html')) {
     res.writeHead(503, {'Content-Type': 'text/plain'}); res.end('unavailable'); return;
@@ -122,13 +122,26 @@ const server = http.createServer((req, res) => {
         worker.addEventListener('statechange',check);check();
       });
     });
-    assert.equal(await page.evaluate(() => caches.has('travelfx-v8')), true);
+    assert.equal(await page.evaluate(() => caches.has('travelfx-v9')), true);
     await context.setOffline(true);
     assert.equal((await page.reload({waitUntil:'load'})).status(), 200);
     assert.equal((await sibling.reload({waitUntil:'load'})).status(), 200);
     await context.setOffline(false);failedCore = false;
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await page.waitForFunction(async () => (await caches.keys()).includes('travelfx-v9') && !(await caches.keys()).includes('travelfx-v8'), undefined, {polling:100});
+    // Promise-returning waitForFunction predicates can resolve early on this
+    // local engine/tooling pair. Await browser state explicitly before offline.
+    const activationDeadline = Date.now() + 15000;
+    let activated = false;
+    while (Date.now() < activationDeadline) {
+      activated = await page.evaluate(async () => {
+        const keys = await caches.keys(), registration = await navigator.serviceWorker.getRegistration();
+        return keys.includes('travelfx-v10') && !keys.includes('travelfx-v9') &&
+          registration?.active?.state === 'activated' && navigator.serviceWorker.controller === registration.active;
+      });
+      if (activated) break;
+      await new Promise(resolve => setTimeout(resolve,100));
+    }
+    assert.equal(activated,true,'Updated shell must be active and controlling before offline verification');
     const siblingAfter = await sibling.evaluate(async () => ({body:await (await (await caches.open('sibling-v1')).match('./index.html')).text(),scope:(await navigator.serviceWorker.getRegistration()).scope}));
     assert.deepEqual(siblingAfter, siblingBefore);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),2);

@@ -181,6 +181,7 @@
   .cur-pick .chevron { color: var(--ink-3); font-size: 14px; }
 
   .field {
+    min-width: 0;
     display: flex; align-items: center; gap: 8px;
     background: var(--line-2);
     border-radius: 12px;
@@ -357,9 +358,12 @@
   }
   .modal.open { transform: translateY(0); }
   .modal-head {
+    position: relative;
     padding: 12px 16px 8px; text-align: center;
     border-bottom: 1px solid var(--line-2);
   }
+  .modal-close { position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;background:var(--line-2);font-size:22px; }
+  .currency-choice { display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;text-align:left; }
   .modal-grip {
     width: 40px; height: 5px; background: var(--line);
     border-radius: 999px; margin: 0 auto 10px;
@@ -655,14 +659,15 @@
 </div>
 
 <div class="modal-back" id="modalBack"></div>
-<div class="modal" id="curModal" role="dialog" aria-label="Choose currency">
+<div class="modal" id="curModal" role="dialog" aria-labelledby="modalTitle" aria-modal="true" aria-hidden="true" tabindex="-1" inert>
   <div class="modal-head">
     <div class="modal-grip"></div>
     <h3 id="modalTitle">Choose currency</h3>
+    <button id="closeCurrencyBtn" class="modal-close" type="button" aria-label="Close currency picker" tabindex="-1">×</button>
   </div>
   <div class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <input id="curSearch" placeholder="Search currency or country" autocomplete="off"/>
+    <input id="curSearch" placeholder="Search currency or country" autocomplete="off" aria-label="Search currency or country" tabindex="-1"/>
   </div>
   <div class="modal-list" id="modalList"></div>
 </div>
@@ -832,14 +837,23 @@ function validRateTable(table) {
     table.USD === 1 && Object.entries(table).every(([code, rate]) =>
       /^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0);
 }
-async function fetchRates() {
+let pendingRateRefresh = null;
+function fetchRates() {
+  if (pendingRateRefresh) return pendingRateRefresh;
+  pendingRateRefresh = refreshRates().finally(() => { pendingRateRefresh = null; });
+  return pendingRateRefresh;
+}
+async function refreshRates() {
   setStatus("loading", "Updating…");
   spinRefresh(true);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(RATES_URL, { cache: "no-store" });
+    const res = await fetch(RATES_URL, { cache: "no-store", signal: controller.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!data || data.result !== "success" || data.base_code !== "USD" || !validRateTable(data.rates)) {
+    if (!data || data.result !== "success" || data.base_code !== "USD" || !validRateTable(data.rates) ||
+        !Object.keys(data.rates).some(code => code !== "USD" && Object.hasOwn(CURRENCIES, code))) {
       throw new Error("Bad payload");
     }
     rates = {
@@ -858,11 +872,14 @@ async function fetchRates() {
     render();
     return false;
   } finally {
+    clearTimeout(timeout);
     spinRefresh(false);
     updateRatesMeta();
   }
 }
 function spinRefresh(on) {
+  const button = document.getElementById("refreshBtn");
+  if (button) button.disabled = on;
   const el = document.getElementById("refreshIcon");
   if (!el) return;
   el.classList.toggle("spin", !!on);
@@ -1074,20 +1091,34 @@ function renderSettings() {
 }
 
 /* MODAL */
-let modalMode = "select";
+let modalMode = "select", modalOpener = null;
 function openCurrencyModal(mode = "select") {
+  const modal = document.getElementById("curModal");
+  if (!modal.classList.contains("open")) modalOpener = document.activeElement;
   modalMode = mode;
   document.getElementById("modalTitle").textContent =
     mode === "pin" ? "Pin currencies" : "Choose currency";
   document.getElementById("curSearch").value = "";
   renderModalList("");
   document.getElementById("modalBack").classList.add("open");
-  document.getElementById("curModal").classList.add("open");
-  setTimeout(() => document.getElementById("curSearch").focus(), 250);
+  modal.inert = false;
+  modal.setAttribute("aria-hidden", "false");
+  modal.querySelectorAll("input,button").forEach(el => el.tabIndex = 0);
+  document.querySelector(".app").inert = true;
+  modal.classList.add("open");
+  document.getElementById("curSearch").focus({preventScroll:true});
 }
 function closeCurrencyModal() {
   document.getElementById("modalBack").classList.remove("open");
-  document.getElementById("curModal").classList.remove("open");
+  const modal = document.getElementById("curModal");
+  modal.classList.remove("open");
+  modal.inert = true;
+  modal.setAttribute("aria-hidden", "true");
+  modal.querySelectorAll("input,button").forEach(el => el.tabIndex = -1);
+  document.querySelector(".app").inert = false;
+  const opener = modalOpener?.isConnected ? modalOpener : document.getElementById("curPickBtn");
+  modalOpener = null;
+  opener.focus({preventScroll:true});
 }
 function renderModalList(query) {
   const list = document.getElementById("modalList");
@@ -1120,7 +1151,15 @@ function renderModalList(query) {
         <svg viewBox="0 0 24 24" fill="${isPinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 17v5M5 12h14a3 3 0 003-3l-3-6H5L2 9a3 3 0 003 3z"/></svg>
       </button>
     `;
-    row.querySelector(".pin-tog").onclick = (e) => {
+    const choice = document.createElement(modalMode === "select" ? "button" : "div");
+    choice.className = "currency-choice";
+    if (modalMode === "select") { choice.type = "button"; choice.setAttribute("aria-label", `Choose ${code} ${m.name}`); }
+    choice.append(row.querySelector(".flag"), row.querySelector(".meta"));
+    row.prepend(choice);
+    const pin = row.querySelector(".pin-tog");
+    pin.dataset.code = code;
+    pin.onclick = (e) => {
+      const restoreFocus = document.activeElement === e.currentTarget;
       e.stopPropagation();
       if (state.pinned.includes(code)) {
         state.pinned = state.pinned.filter(c => c !== code);
@@ -1131,6 +1170,7 @@ function renderModalList(query) {
       }
       saveState(); render();
       renderModalList(document.getElementById("curSearch").value);
+      if (restoreFocus) list.querySelector(`.pin-tog[data-code="${code}"]`)?.focus({preventScroll:true});
     };
     row.onclick = () => {
       if (modalMode === "select") {
@@ -1143,7 +1183,11 @@ function renderModalList(query) {
     count++;
   }
   if (!count) {
-    list.innerHTML = `<div class="empty"><div class="em">🔍</div>No currencies match "${query}"</div>`;
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const icon = document.createElement("div"); icon.className = "em"; icon.textContent = "🔍";
+    empty.append(icon, document.createTextNode(`No currencies match "${query}"`));
+    list.append(empty);
   }
 }
 
@@ -1274,6 +1318,15 @@ function bind() {
 
   document.getElementById("curPickBtn").onclick = () => openCurrencyModal("select");
   document.getElementById("modalBack").onclick = closeCurrencyModal;
+  document.getElementById("closeCurrencyBtn").onclick = closeCurrencyModal;
+  document.getElementById("curModal").addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); closeCurrencyModal(); return; }
+    if (e.key !== "Tab") return;
+    const controls = [...e.currentTarget.querySelectorAll("input,button")].filter(el => !el.disabled && el.tabIndex >= 0);
+    const first = controls[0], last = controls.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   document.getElementById("curSearch").oninput = (e) => renderModalList(e.target.value);
 
   document.getElementById("amountInput").oninput = (e) => {

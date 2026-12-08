@@ -620,7 +620,7 @@
       <div class="card">
         <h2>About</h2>
         <div class="meta-line">
-          <strong>TravelFX</strong> — currency at a glance for trips abroad. Live rates from <em>open.er-api.com</em>. Data stored locally on your device.
+          <strong>TravelFX</strong> — currency at a glance for trips abroad. Daily rates from <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>. Data stored locally on your device.
         </div>
         <div style="height:8px"></div>
         <div class="meta-line">
@@ -818,12 +818,17 @@ async function fetchRates() {
     const res = await fetch(RATES_URL, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!data || data.result !== "success" || !data.rates) throw new Error("Bad payload");
+    if (!data || data.result !== "success" || data.base_code !== "USD" ||
+        !data.rates || Array.isArray(data.rates) || typeof data.rates !== "object" ||
+        data.rates.USD !== 1 || !Object.entries(data.rates).every(([code, rate]) =>
+          /^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0)) {
+      throw new Error("Bad payload");
+    }
     rates = {
       rates: data.rates,
       fetched: Date.now(),
       source: "live",
-      providerUpdated: data.time_last_update_unix ? data.time_last_update_unix * 1000 : null,
+      providerUpdated: Number.isFinite(data.time_last_update_unix) && data.time_last_update_unix > 0 && data.time_last_update_unix <= 8640000000000 ? data.time_last_update_unix * 1000 : null,
     };
     saveRates(rates);
     setStatus("live", "Live");
@@ -855,7 +860,7 @@ function updateRatesMeta() {
   if (!rates) { meta.textContent = "No rates yet — tap Refresh to fetch."; return; }
   const fetchedAgo = fmtRel(rates.fetched);
   const provider = rates.providerUpdated ? new Date(rates.providerUpdated).toLocaleString() : "—";
-  meta.innerHTML = `Last update <strong>${fetchedAgo}</strong> · provider <em>${provider}</em><br/>${Object.keys(rates.rates||{}).length} currencies cached.`;
+  meta.innerHTML = `Last checked <strong>${fetchedAgo}</strong> · Rates updated <em>${provider}</em><br/>${Object.keys(rates.rates||{}).length} currencies cached.`;
 }
 function rateOf(code) {
   if (!rates || !rates.rates) return null;

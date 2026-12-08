@@ -1,15 +1,15 @@
 # TravelFX — Currency Converter for Travelers
 
-A clean, mobile-first currency converter built for iPhone. Live exchange rates,
+A clean, mobile-first currency converter built for iPhone. Daily exchange rates,
 pinned currencies, VAT / tax / discount math, and offline support after first load.
 All your data stays on your phone.
 
 ## Features
 
-- **Live USD ↔ foreign currency** with rates from `open.er-api.com` (no API key, no signup)
+- **USD ↔ foreign currency** with rates from `open.er-api.com` (no API key, no signup)
 - **Pin any currencies** for one-tap conversion at a glance
-- **Foreign → USD**: strips the VAT included in the foreign price tag (`price ÷ (1 + VAT%)`), then converts — the result is the comparable pre-tax U.S. price, with no U.S. sales tax added
-- **USD → Foreign**: the exact inverse — converts your pre-tax U.S. price and adds VAT back to estimate the foreign price tag
+- **Foreign → USD**: the headline shows the direct conversion. A separate comparison removes included VAT (`price ÷ (1 + VAT%)`) and shows its pre-tax USD equivalent.
+- **USD → Foreign**: the headline shows the direct conversion; a separate VAT-inclusive comparison estimates the foreign price tag.
 - **U.S. sales tax** (configurable, default 7.5%) is shown as a comparison line only — never baked into conversions
 - **Phone-to-phone transfer**: export/import a JSON backup of all your settings
 - **Excel export (.xlsx)**: full rate table + your pinned currencies + settings
@@ -59,3 +59,18 @@ No analytics. No accounts. Rate requests go directly from your browser to
 - Uses `SheetJS` (loaded from cdnjs) for Excel export.
 - Rate provider: `https://open.er-api.com/v6/latest/USD` (free, public).
 - iOS-friendly: safe-area insets, 44px+ tap targets, no zoom on focus, full PWA.
+
+## Local checks
+
+The app remains buildless. Development dependencies are used only for tests:
+
+```sh
+npm ci --ignore-scripts
+npm test
+CHROMIUM_PATH=/path/to/chromium node tests/service-worker-ui.cjs
+```
+
+Tests use local synthetic settings/rates and backup files. The browser check covers
+current and legacy restore, failed and successful worker updates, sibling isolation
+and offline navigation at a mobile-sized viewport. It does not establish physical
+iPhone, installed Home Screen or production behavior.

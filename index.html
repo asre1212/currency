@@ -752,12 +752,14 @@ const defaultState = {
 let state = loadState();
 let rates = loadRates();
 
+function validateState(data) {
+  if (!data || !Array.isArray(data.pinned) || !data.pinned.every(code => typeof code === "string" && Object.hasOwn(CURRENCIES, code)) || !Object.hasOwn(CURRENCIES, data.selectedCurrency) || !["USD2FX","FX2USD"].includes(data.direction) || typeof data.amount !== "string" || typeof data.pinAmount !== "string" || !["taxRate","vatRate","defTaxRate","defVat"].every(key => Number.isFinite(data[key]))) throw Error("Invalid TravelFX backup.");
+  return Object.fromEntries(Object.keys(defaultState).map(key => [key, data[key]]));
+}
+
 const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelFX",
 read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
-  validate(data) {
-    if (!data || !Array.isArray(data.pinned) || !data.pinned.every(code => typeof code === "string" && Object.hasOwn(CURRENCIES, code)) || !Object.hasOwn(CURRENCIES, data.selectedCurrency) || !["USD2FX","FX2USD"].includes(data.direction) || typeof data.amount !== "string" || typeof data.pinAmount !== "string" || !["taxRate","vatRate","defTaxRate","defVat"].every(key => Number.isFinite(data[key]))) throw Error("Invalid TravelFX backup.");
-    return Object.fromEntries(Object.keys(defaultState).map(key => [key, data[key]]));
-  },
+  validate: validateState,
   apply(data) {
     localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; render(); updateRatesMeta(); return true;
   }
@@ -811,6 +813,11 @@ function fmtRel(ts) {
 }
 
 /* RATES */
+function validRateTable(table) {
+  return table && typeof table === "object" && !Array.isArray(table) &&
+    table.USD === 1 && Object.entries(table).every(([code, rate]) =>
+      /^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0);
+}
 async function fetchRates() {
   setStatus("loading", "Updating…");
   spinRefresh(true);
@@ -818,10 +825,7 @@ async function fetchRates() {
     const res = await fetch(RATES_URL, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!data || data.result !== "success" || data.base_code !== "USD" ||
-        !data.rates || Array.isArray(data.rates) || typeof data.rates !== "object" ||
-        data.rates.USD !== 1 || !Object.entries(data.rates).every(([code, rate]) =>
-          /^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0)) {
+    if (!data || data.result !== "success" || data.base_code !== "USD" || !validRateTable(data.rates)) {
       throw new Error("Bad payload");
     }
     rates = {
@@ -1149,14 +1153,20 @@ function importJsonFile(file) {
   fr.onload = () => {
     try {
       const data = JSON.parse(fr.result);
-      if (data.state && typeof data.state === "object") {
-        state = { ...defaultState, ...data.state };
-        saveState();
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid backup");
+      let nextState = null, nextRates = null;
+      if (data.state != null) {
+        if (typeof data.state !== "object" || Array.isArray(data.state)) throw Error("Invalid settings");
+        nextState = { ...defaultState, ...data.state };
+        validateState(nextState);
       }
-      if (data.rates && data.rates.rates) {
-        rates = data.rates;
-        saveRates(rates);
+      if (data.rates != null) {
+        if (!validRateTable(data.rates.rates)) throw Error("Invalid rates");
+        nextRates = data.rates;
       }
+      // Validate the complete file before changing either saved data set.
+      if (nextState) { state = nextState; saveState(); }
+      if (nextRates) { rates = nextRates; saveRates(rates); }
       render(); updateRatesMeta();
       toast("Backup imported ✓");
     } catch {

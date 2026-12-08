@@ -457,6 +457,11 @@
     </div>
   </div>
 
+  <div id="settingsRecovery" class="card meta-line" role="status" style="margin:12px 16px" hidden>
+    Your saved settings could not be loaded. Open Settings to import a backup.
+    Existing saved data has not been replaced.
+  </div>
+
   <div class="views">
 
     <!-- CONVERT -->
@@ -749,6 +754,7 @@ const defaultState = {
   defVat: 0,
 };
 
+let settingsUnreadable = false;
 let state = loadState();
 let rates = loadRates();
 
@@ -761,7 +767,7 @@ const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelF
 read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
   validate: validateState,
   apply(data) {
-    localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; render(); updateRatesMeta(); return true;
+    localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; settingsUnreadable = false; render(); updateRatesMeta(); return true;
   }
 });
 { const button = document.getElementById("autoBackupButton");
@@ -771,12 +777,18 @@ function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return { ...defaultState };
-    return { ...defaultState, ...JSON.parse(raw) };
-  } catch { return { ...defaultState }; }
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw Error("Unreadable settings");
+    const candidate = { ...defaultState, ...saved };
+    validateState(candidate);
+    return candidate;
+  } catch { settingsUnreadable = true; return { ...defaultState }; }
 }
 function saveState() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    settingsUnreadable = false;
+    document.getElementById("settingsRecovery").hidden = true;
     autoBackup?.capture();
   } catch {}
 }
@@ -784,7 +796,9 @@ function loadRates() {
   try {
     const raw = localStorage.getItem(RATES_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const cached = JSON.parse(raw);
+    if (!cached || !validRateTable(cached.rates)) throw Error("Unreadable rates");
+    return cached;
   } catch { return null; }
 }
 function saveRates(r) {
@@ -909,7 +923,10 @@ function calcFXtoUSD(input, code) {
 }
 
 /* RENDER */
-function render() { renderConvert(); renderPinned(); renderSettings(); }
+function render() {
+  document.getElementById("settingsRecovery").hidden = !settingsUnreadable;
+  renderConvert(); renderPinned(); renderSettings();
+}
 
 function renderConvert() {
   const code = state.selectedCurrency;
@@ -1179,7 +1196,7 @@ function exportXlsx() {
   if (typeof XLSX === "undefined") { toast("Excel library not loaded", true); return; }
   const wb = XLSX.utils.book_new();
 
-  const usd = parseFloat(state.pinAmount) || 100;
+  const usd = parseFloat(state.pinAmount) || 0;
   const pinRows = [["TravelFX — Pinned currencies", ""], [`USD basis: $${usd}`, ""], [], ["Code","Name","Rate (1 USD =)","Value"]];
   state.pinned.forEach(c => {
     const m = CURRENCIES[c]; const r = rateOf(c);

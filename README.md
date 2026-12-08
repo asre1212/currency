@@ -68,9 +68,17 @@ The app remains buildless. Development dependencies are used only for tests:
 npm ci --ignore-scripts
 npm test
 CHROMIUM_PATH=/path/to/chromium node tests/service-worker-ui.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/startup-excel-ui.cjs
 ```
 
 Tests use local synthetic settings/rates and backup files. The browser check covers
 current and legacy restore, failed and successful worker updates, sibling isolation
 and offline navigation at a mobile-sized viewport. It does not establish physical
 iPhone, installed Home Screen or production behavior.
+
+The startup/Excel check preserves unreadable saved bytes until an explicit restore,
+checks legacy saved settings, and downloads/reads zero and decimal XLSX workbooks
+at 320px and 390px. Its development-only SheetJS dependency is pinned to the same
+0.18.5 version already loaded by the app; tests serve that file locally. An XLSX
+round trip here means encoding and reading the exported workbook, not a new Excel
+import feature.

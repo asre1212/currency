@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   if (failedCore && requested === '/currency/manifest.json') {res.writeHead(503);res.end('synthetic temporary failure');return;}
   if (candidate && requested === '/currency/service-worker.js') {
     res.writeHead(200, {'Content-Type':'text/javascript','Cache-Control':'no-store'});
-    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v7','travelfx-v8'));return;
+    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v8','travelfx-v9'));return;
   }
   if (unavailable && (requested === '/currency/' || requested === '/currency/index.html')) {
     res.writeHead(503, {'Content-Type': 'text/plain'}); res.end('unavailable'); return;
@@ -122,13 +122,13 @@ const server = http.createServer((req, res) => {
         worker.addEventListener('statechange',check);check();
       });
     });
-    assert.equal(await page.evaluate(() => caches.has('travelfx-v7')), true);
+    assert.equal(await page.evaluate(() => caches.has('travelfx-v8')), true);
     await context.setOffline(true);
     assert.equal((await page.reload({waitUntil:'load'})).status(), 200);
     assert.equal((await sibling.reload({waitUntil:'load'})).status(), 200);
     await context.setOffline(false);failedCore = false;
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await page.waitForFunction(async () => (await caches.keys()).includes('travelfx-v8') && !(await caches.keys()).includes('travelfx-v7'), undefined, {polling:100});
+    await page.waitForFunction(async () => (await caches.keys()).includes('travelfx-v9') && !(await caches.keys()).includes('travelfx-v8'), undefined, {polling:100});
     const siblingAfter = await sibling.evaluate(async () => ({body:await (await (await caches.open('sibling-v1')).match('./index.html')).text(),scope:(await navigator.serviceWorker.getRegistration()).scope}));
     assert.deepEqual(siblingAfter, siblingBefore);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),2);

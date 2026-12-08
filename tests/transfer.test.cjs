@@ -66,3 +66,35 @@ test('invalid backup fields are rejected before either saved settings or rates c
     }
   } finally {dom.window.close();}
 });
+test('native import rolls back completed writes after quota failure and leaves the displayed model unchanged',async()=>{
+  const {w,dom,exported,imported}=await app();
+  try {
+    const before=await exported(),raw=w.localStorage.getItem('travelfx.v1');
+    const original=w.Storage.prototype.setItem;
+    w.Storage.prototype.setItem=function(key,value){if(key==='travelfx.rates.v1')throw new w.DOMException('Synthetic full storage','QuotaExceededError');return original.call(this,key,value);};
+    assert.match(await imported({...before,state:{...before.state,amount:'876'},rates:{...before.rates,fetched:42}}),/Previous data kept/);
+    assert.equal(w.localStorage.getItem('travelfx.v1'),raw);
+    const after=await exported();assert.deepEqual(after.state,before.state);assert.deepEqual(after.rates,before.rates);
+    w.Storage.prototype.setItem=original;
+    assert.match(await imported({...before,state:{...before.state,amount:'876'}}),/Backup imported/);
+    assert.equal((await exported()).state.amount,'876');
+  }finally{dom.window.close();}
+});
+test('native import reports incomplete recovery honestly if storage also refuses rollback',async()=>{
+  const {w,dom,exported,imported}=await app();
+  try {
+    const before=await exported(),original=w.Storage.prototype.setItem;w.localStorage.setItem('travelfx.v1',JSON.stringify(before.state));let writes=0;
+    w.Storage.prototype.setItem=function(key,value){if(++writes>1)throw Error('Synthetic storage unavailable');return original.call(this,key,value);};
+    assert.match(await imported({...before,state:{...before.state,amount:'876'},rates:before.rates}),/could not be saved or fully restored/);
+    assert.equal((await exported()).state.amount,before.state.amount);
+    assert.equal(JSON.parse(w.localStorage.getItem('travelfx.v1')).amount,'876');
+  }finally{dom.window.close();}
+});
+test('native import detects discarded writes and keeps valid legacy partial import behavior',async()=>{
+  const {w,dom,exported,imported}=await app();
+  try {
+    const before=await exported();w.Storage.prototype.setItem=function(){};
+    assert.match(await imported({state:{amount:'876'}}),/Previous data kept/);
+    assert.deepEqual((await exported()).state,before.state);
+  }finally{dom.window.close();}
+});

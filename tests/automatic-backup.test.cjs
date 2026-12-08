@@ -4,11 +4,14 @@ const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 const state = {pinned:['JPY','EUR'],selectedCurrency:'JPY',direction:'FX2USD',amount:'420',pinAmount:'50',taxRate:8,vatRate:10,defTaxRate:8,defVat:10};
 const envelope = data => ({format:'local-auto-backup',version:1,app:'travelfx',savedAt:'2026-12-08T00:00:00.000Z',seq:0,data});
-async function app(legacy) {
+async function app(legacy,options={}) {
   let confirms=0,allow=true;
-  const source = fs.readFileSync(require.resolve('../auto-backup-files.js'),'utf8');
+  const source = fs.readFileSync(require.resolve('../'+(options.helper||'auto-backup-files.js')),'utf8');
   const dom = new JSDOM(fs.readFileSync(require.resolve('../index.html'),'utf8'),{url:'https://example.test/currency/',runScripts:'dangerously',beforeParse(w){
     w.fetch=async()=>({ok:false,status:503});w.scrollTo=()=>{};
+    if(options.metadata!==undefined)w.localStorage.setItem('auto-backup-files-v2:travelfx',options.metadata);
+    if(options.folderSupported){w.showDirectoryPicker=async()=>{throw Error('Synthetic picker not used');};w.indexedDB={open(){throw Error('Synthetic folder handle unavailable');}};}
+    if(options.oldConfig)w.localStorage.setItem('auto-backup-v1:travelfx',JSON.stringify(options.oldConfig));
     // jsdom26 omits Blob.text; model the browser API used by the real file input.
     w.File.prototype.text=function(){return new Promise((resolve,reject)=>{const reader=new w.FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsText(this);});};
     w.confirm=()=>{confirms++;return allow;};
@@ -74,3 +77,36 @@ test('declining a current automatic backup retains saved data',async()=>{
     await input.onchange();assert.equal(confirms(),1);assert.equal(w.localStorage.getItem('travelfx.v1'),null);
   }finally{dom.window.close();}
 });
+test('manual current automatic-file restore keeps local success visible when external folder metadata is unreadable',async()=>{
+  const {w,dom}=await app();
+  try{
+    w.localStorage.setItem('auto-backup-files-v2:travelfx','{unfinished');
+    const input=w.document.querySelector('dialog input[type="file"]');
+    Object.defineProperty(input,'files',{configurable:true,value:[new w.File([JSON.stringify(envelope(state))],'synthetic.json')]});
+    await input.onchange();
+    assert.deepEqual(JSON.parse(w.localStorage.getItem('travelfx.v1')),state);
+    assert.match(w.document.querySelector('dialog').textContent,/Backup restored\./);
+    assert.match(w.document.querySelector('dialog').textContent,/Auto Backup needs attention/);
+    assert.equal(w.localStorage.getItem('auto-backup-files-v2:travelfx'),'{unfinished');
+  }finally{dom.window.close();}
+});
+for(const helper of ['auto-backup-files.js','auto-backup.js']){
+ test(helper+' keeps manual restore usable from initially unreadable external metadata',async()=>{
+  const {w,dom,file}=await app(undefined,{helper,metadata:'{unfinished',folderSupported:true});
+  try{
+   assert.match(w.document.querySelector('dialog').textContent,/Auto Backup needs attention/);
+   assert.equal(await file(envelope(state)),'Backup restored.');
+   assert.deepEqual(JSON.parse(w.localStorage.getItem('travelfx.v1')),state);
+   assert.equal(w.localStorage.getItem('auto-backup-files-v2:travelfx'),'{unfinished');
+  }finally{dom.window.close();}
+ });
+ test(helper+' migrates only valid legacy folder connection metadata and keeps recovery slots unchanged',async()=>{
+  const oldConfig={enabled:true,folder:{name:'Synthetic folder',token:'synthetic-token-123'},slots:[envelope(state)]};
+  const {w,dom}=await app(undefined,{helper,oldConfig,folderSupported:true});
+  try{
+   assert.deepEqual(JSON.parse(w.localStorage.getItem('auto-backup-files-v2:travelfx')),{folder:{name:'Synthetic folder'},folderToken:'synthetic-token-123'});
+   assert.deepEqual(JSON.parse(w.localStorage.getItem('auto-backup-v1:travelfx')),oldConfig);
+   assert.match(w.document.querySelector('dialog').textContent,/Existing recovery copies/);
+  }finally{await new Promise(resolve=>setTimeout(resolve,0));dom.window.close();}
+ });
+}

@@ -35,8 +35,24 @@ const server=http.createServer((request,response)=>{
    const state={pinned:['EUR','JPY'],selectedCurrency:'EUR',direction:'USD2FX',amount:'123',pinAmount:'100',taxRate:7.5,vatRate:20,defTaxRate:7.5,defVat:20};
    const backup={app:'TravelFX',version:1,state,rates:{rates:{USD:1,EUR:.9,JPY:145},fetched:1780000000000,providerUpdated:1780000000000,source:'live'}};
    await page.locator('.nav button[data-view="settings"]').click();
+   await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    window.restoreStorage=()=>{Storage.prototype.setItem=original;};
+    Storage.prototype.setItem=function(key,value){
+     if(key==='travelfx.rates.v1')throw new DOMException('Synthetic quota full','QuotaExceededError');
+     return original.call(this,key,value);
+    };
+   });
+   await page.locator('#importFile').setInputFiles({name:'synthetic-quota.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+   await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Previous data kept'));
+   assert.equal(await page.evaluate(()=>localStorage.getItem('travelfx.v1')),damaged);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('travelfx.rates.v1')),badRates);
+   assert.equal(await page.evaluate(()=>state.amount),'100');
+   assert.equal(await page.locator('#settingsRecovery').isVisible(),true);
+   await page.evaluate(()=>window.restoreStorage());
    await page.locator('#importFile').setInputFiles({name:'synthetic-recovery.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
    await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Backup imported ✓');
+   assert.equal(await page.locator('#statusText').textContent(),'Cached');
    assert.equal(await page.locator('#settingsRecovery').isVisible(),false);
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('travelfx.v1'))),state);
    await page.reload({waitUntil:'load'});
@@ -60,8 +76,15 @@ const server=http.createServer((request,response)=>{
    await page.evaluate(()=>window.XLSX=undefined);await page.locator('#exportXlsxBtn').click();
    await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Excel library not loaded');
    assert.equal(await page.evaluate(()=>localStorage.getItem('travelfx.v1')),before);
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
-   console.log(JSON.stringify({viewport:`${width}x844`,result:'pass',checks:['damaged startup bytes preserved','recovery import and reload','real zero/decimal XLSX download/read','3 worksheet data/settings round trip','missing-library feedback','no pageerrors/overflow']}));
+   for(const view of ['convert','pinned','settings']){
+    const button=page.locator(`.nav button[data-view="${view}"]`);
+    await button.click();
+    assert.equal(await page.locator('.switch,.options-toggle,.options-body').count(),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   }
+   assert.ok(await page.locator('.switch-row').count()>0);
+   assert.deepEqual(errors,[]);
+   console.log(JSON.stringify({viewport:`${width}x844`,result:'pass',checks:['damaged startup bytes preserved','quota rollback preserves damaged raw bytes and temporary model','recovery import labels restored rates Cached and reloads','real zero/decimal XLSX download/read','3 worksheet data/settings round trip','missing-library feedback','no pageerrors/overflow']}));
    await context.close();
   }
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

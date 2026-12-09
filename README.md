@@ -207,3 +207,7 @@ The adapter may return an optional `{warning: string}` committed outcome; both
 helper entry points keep **Backup restored** and append that reload guidance.
 Boolean/void apply results and all saved formats remain unchanged. Synchronous
 folder-preparation warnings remain separate from the completed local restore.
+
+The release fixture preloads only its explicit prior shell blobs before starting
+browser navigation, so a partial clone's lazy Git-object download is preparation
+time rather than part of the app's navigation deadline.

@@ -5,6 +5,8 @@ const root=path.resolve(__dirname,'..'),old='d2a630b6cb15723552f9962a0696f2c8b3c
 let stage='old',navigationFailure=false;
 const allowed=new Set(['index.html','service-worker.js','auto-backup-files.js','manifest.json','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png']);
 const types={'.html':'text/html','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
+// Resolve named prior blobs before browser deadlines; partial clones may fetch them lazily.
+for(const relative of allowed)oldFiles.set(relative,execFileSync('git',['show',old+':'+relative],{cwd:root,stdio:['ignore','pipe','ignore']}));
 const server=http.createServer((request,response)=>{
  const url=new URL(request.url,'http://localhost');
  if(navigationFailure&&(url.pathname==='/currency/'||url.pathname==='/currency/index.html')){response.writeHead(503);response.end('Synthetic navigation unavailable');return;}
@@ -12,7 +14,7 @@ const server=http.createServer((request,response)=>{
  if(!allowed.has(relative)||!file.startsWith(root+path.sep)){response.writeHead(404);response.end();return;}
  try{
   let bytes;
-  if(stage==='old'){if(!oldFiles.has(relative))oldFiles.set(relative,execFileSync('git',['show',old+':'+relative],{cwd:root,stdio:['ignore','pipe','ignore']}));bytes=oldFiles.get(relative);}
+  if(stage==='old')bytes=oldFiles.get(relative);
   else bytes=fs.readFileSync(file);
   response.writeHead(200,{'Content-Type':types[path.extname(relative)]||'application/octet-stream','Cache-Control':'no-store'});response.end(bytes);
  }catch{response.writeHead(404);response.end();}

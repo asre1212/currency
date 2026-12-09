@@ -1,5 +1,5 @@
 /* TravelFX service worker — offline shell */
-const CACHE = "travelfx-v5";
+const CACHE = "travelfx-v15";
 const ASSETS = [
   "./",
   "./index.html",
@@ -47,28 +47,41 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Network-first for the HTML shell so logic updates reach users immediately
+  // Failed HTML responses must not replace the last healthy offline shell.
   if (e.request.mode === "navigate" || url.pathname.endsWith("/index.html")) {
-    e.respondWith(
-      fetch(e.request).then(res => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE).catch(() => null);
+      let response;
+      try {
+        response = await fetch(e.request);
+        if (response.ok) {
+          // A cache write failure should not hide a healthy network response.
+          try { await cache.put(e.request, response.clone()); } catch {}
+          return response;
         }
-        return res;
-      }).catch(() => caches.match(e.request).then(c => c || caches.match("./index.html")))
-    );
+      } catch {}
+      try {
+        const cached = cache && ((await cache.match(e.request)) || (await cache.match("./index.html")));
+        if (cached) return cached;
+      } catch {}
+      return response || Response.error();
+    })());
     return;
   }
 
-  // Cache-first for static assets
-  e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-      if (res.ok && (url.origin === location.origin || url.hostname === "cdnjs.cloudflare.com")) {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+  // Cache-first for static assets. HTML is only a navigation fallback.
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE).catch(() => null);
+    const cached = await cache?.match(e.request).catch(() => null);
+    if (cached) return cached;
+    try {
+      const response = await fetch(e.request);
+      if (response.ok && (url.origin === location.origin || url.hostname === "cdnjs.cloudflare.com")) {
+        try { await cache.put(e.request, response.clone()); } catch {}
       }
-      return res;
-    }).catch(() => caches.match("./index.html")))
-  );
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
 });

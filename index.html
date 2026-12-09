@@ -63,7 +63,7 @@
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  html, body { margin: 0; padding: 0; height: auto; background: var(--bg); color: var(--ink); }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
                  system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -92,8 +92,9 @@
 
   .header {
     padding: 14px 20px 10px;
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   }
+  .header-text { flex: 1 1 128px; min-width: 0; }
   .logo {
     width: 40px; height: 40px; border-radius: 11px;
     background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
@@ -104,7 +105,7 @@
   .header-text h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
   .header-text p { margin: 1px 0 0; font-size: 12px; color: var(--ink-3); }
   .header .status {
-    margin-left: auto; display: flex; align-items: center; gap: 6px;
+    margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 100%;
     font-size: 12px; color: var(--ink-3);
   }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
@@ -145,14 +146,14 @@
   .card .row + .row { margin-top: 10px; }
 
   .toggle {
-    display: grid; grid-template-columns: 1fr 1fr;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
     background: var(--line-2); border-radius: 12px; padding: 4px;
     margin-bottom: 14px;
   }
   .toggle button {
-    height: 40px; border-radius: 9px; font-weight: 600;
+    min-height: 40px; padding: 8px; min-width: 0; border-radius: 9px; font-weight: 600; overflow-wrap: anywhere;
     color: var(--ink-2); transition: all .2s;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
     font-size: 14px;
   }
   .toggle button.active {
@@ -181,11 +182,12 @@
   .cur-pick .chevron { color: var(--ink-3); font-size: 14px; }
 
   .field {
-    display: flex; align-items: center; gap: 8px;
+    min-width: 0;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     background: var(--line-2);
     border-radius: 12px;
     padding: 0 14px;
-    height: 56px;
+    min-height: 56px; padding-block: 8px;
     border: 2px solid transparent;
     transition: border-color .15s, background .15s;
   }
@@ -195,15 +197,17 @@
     flex: 0 0 auto;
   }
   .field input {
-    flex: 1; min-width: 0;
+    flex: 1 1 5ch; min-width: 0;
     border: 0; outline: 0; background: transparent;
     font-size: 22px; font-weight: 600; color: var(--ink);
     padding: 0; height: 100%;
   }
+  .field .suffix { margin-left: auto; }
   .field input::placeholder { color: var(--ink-3); font-weight: 500; }
   .field-group { display: flex; flex-direction: column; gap: 8px; }
   .field-mini {
-    height: 44px; padding: 0 12px;
+    min-height: 44px; padding: 8px 12px; flex: 0 0 auto;
+    min-width: max(108px, 5.5em);
     background: var(--line-2); border-radius: 10px;
     display: flex; align-items: center; gap: 6px;
     border: 2px solid transparent;
@@ -219,26 +223,14 @@
   .field-mini .pct { font-size: 13px; color: var(--ink-3); }
 
   .switch-row {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
     padding: 10px 0;
     gap: 12px;
   }
+  .switch-row > div:first-child { flex: 1 1 120px; min-width: 0; }
   .switch-row + .switch-row { border-top: 1px solid var(--line); }
   .switch-row .lbl { font-size: 14px; color: var(--ink); font-weight: 500; }
   .switch-row .sub { font-size: 11px; color: var(--ink-3); margin-top: 1px; }
-  .switch {
-    position: relative; width: 48px; height: 28px; flex: 0 0 auto;
-    background: var(--line); border-radius: 999px; transition: background .2s;
-    cursor: pointer;
-  }
-  .switch::after {
-    content: ""; position: absolute; left: 3px; top: 3px;
-    width: 22px; height: 22px; border-radius: 50%;
-    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-    transition: left .2s;
-  }
-  .switch.on { background: var(--primary); }
-  .switch.on::after { left: 23px; }
 
   .result {
     background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
@@ -269,36 +261,38 @@
     position: relative;
   }
   .result .secondary .srow {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     padding: 9px 0;
   }
   .result .secondary .srow + .srow { border-top: 1px solid rgba(255,255,255,0.12); }
-  .result .secondary .k { opacity: 0.78; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; flex: 1; }
-  .result .secondary .v { font-weight: 600; font-size: 15px; text-align: right; }
+  .result .secondary .k { opacity: 0.78; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; }
+  .result .secondary .v { font-weight: 600; font-size: 15px; text-align: right; max-width: 100%; overflow-wrap: anywhere; margin-left: auto; }
   .result .rate-line { margin-top: 12px; font-size: 12px; opacity: 0.78; position: relative; }
 
+  .pin-heading { flex-wrap: wrap; gap: 8px; }
   .pin-list { display: flex; flex-direction: column; gap: 8px; }
   .pin-item {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     background: var(--card); border-radius: 14px;
     padding: 12px 14px;
     border: 1px solid var(--line-2);
     box-shadow: var(--shadow-sm);
   }
   .pin-item .flag { font-size: 26px; line-height: 1; }
-  .pin-item .meta { flex: 1; min-width: 0; }
+  .pin-item .meta { flex: 1 1 48px; min-width: 0; overflow-wrap: anywhere; }
   .pin-item .code { font-weight: 700; font-size: 15px; }
   .pin-item .rate { font-size: 11px; color: var(--ink-3); }
-  .pin-item .val { font-weight: 700; font-size: 17px; text-align: right; }
+  .pin-item .val { font-weight: 700; font-size: 17px; text-align: right; min-width: 0; max-width: 100%; overflow-wrap: anywhere; margin-left: auto; }
   .pin-item .val .sub { font-size: 11px; color: var(--ink-3); font-weight: 500; display: block; }
   .pin-item .rm {
-    width: 30px; height: 30px; border-radius: 50%;
+    width: 30px; height: 30px; border-radius: 50%; flex: 0 0 30px; margin-left: auto;
     color: var(--ink-3); display: grid; place-items: center;
   }
   .pin-item .rm:hover { color: var(--danger); background: var(--line-2); }
 
   .btn {
-    height: 48px; padding: 0 18px;
+    min-height: 48px; padding: 12px 18px; min-width: 0;
+    white-space: normal; overflow-wrap: anywhere;
     border-radius: 12px; font-weight: 600; font-size: 15px;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     transition: transform .1s, opacity .15s;
@@ -309,8 +303,10 @@
   .btn-secondary { background: var(--line-2); color: var(--ink); }
   .btn-ghost { background: transparent; color: var(--primary); }
   .btn svg { width: 16px; height: 16px; }
+  #settingsSaveFailure .btn { margin-top: 8px; }
+  #settingsSaveFailure .btn[hidden] { display: none; }
   .btn-block { width: 100%; }
-  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 8px; }
 
   .nav {
     position: fixed; left: 0; right: 0; bottom: 0;
@@ -357,14 +353,17 @@
   }
   .modal.open { transform: translateY(0); }
   .modal-head {
-    padding: 12px 16px 8px; text-align: center;
+    position: relative;
+    padding: 12px max(64px, 2.25em) 8px; text-align: center;
     border-bottom: 1px solid var(--line-2);
   }
+  .modal-close { position:absolute;right:8px;top:8px;width:max(44px,1.3em);height:max(44px,1.3em);border-radius:50%;background:var(--line-2);font-size:22px;line-height:1;padding:0;display:grid;place-items:center; }
+  .currency-choice { display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;text-align:left; }
   .modal-grip {
     width: 40px; height: 5px; background: var(--line);
     border-radius: 999px; margin: 0 auto 10px;
   }
-  .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
   .search {
     margin: 10px 16px 8px;
     background: var(--line-2);
@@ -418,16 +417,6 @@
   }
   .empty .em { font-size: 36px; margin-bottom: 8px; opacity: 0.5; }
 
-  .options-toggle {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 6px 0;
-    color: var(--ink-2); font-size: 14px; font-weight: 500;
-    cursor: pointer;
-  }
-  .options-toggle .chev { transition: transform .2s; font-size: 13px; }
-  .options-toggle.open .chev { transform: rotate(180deg); }
-  .options-body { display: none; padding-top: 6px; }
-  .options-body.open { display: block; }
 
   .divider { height: 1px; background: var(--line); margin: 14px 0; }
   .spin { animation: spin 1s linear infinite; }
@@ -455,6 +444,17 @@
       <span class="dot" id="statusDot"></span>
       <span id="statusText">Loading…</span>
     </div>
+  </div>
+
+  <div id="settingsRecovery" class="card meta-line" role="status" style="margin:12px 16px" hidden>
+    Your saved settings could not be loaded. Open Settings to import a backup.
+    Existing saved data has not been replaced.
+  </div>
+
+  <div id="settingsSaveFailure" class="card meta-line" role="alert" style="margin:12px 16px" hidden>
+    <span id="settingsSaveMessage">Your changes could not be saved. Keep this page open and retry, or export a backup from Settings.</span>
+    <button id="retrySettingsSave" class="btn btn-secondary btn-block" type="button">Retry saving</button>
+    <button id="reloadLatestSettings" class="btn btn-secondary btn-block" type="button" hidden>Reload latest</button>
   </div>
 
   <div class="views">
@@ -539,9 +539,9 @@
       </div>
 
       <div class="card" style="padding:14px 16px">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
+        <div class="pin-heading" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px">
           <h2 style="margin:0">Pinned currencies</h2>
-          <button class="btn btn-ghost" id="addPinBtn" style="height:36px; padding:0 10px; font-size:13px">
+          <button class="btn btn-ghost" id="addPinBtn" style="padding:0 10px; font-size:13px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
             Add
           </button>
@@ -620,7 +620,7 @@
       <div class="card">
         <h2>About</h2>
         <div class="meta-line">
-          <strong>TravelFX</strong> — currency at a glance for trips abroad. Live rates from <em>open.er-api.com</em>. Data stored locally on your device.
+          <strong>TravelFX</strong> — currency at a glance for trips abroad. Daily rates from <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a>. Data stored locally on your device.
         </div>
         <div style="height:8px"></div>
         <div class="meta-line">
@@ -650,14 +650,15 @@
 </div>
 
 <div class="modal-back" id="modalBack"></div>
-<div class="modal" id="curModal" role="dialog" aria-label="Choose currency">
+<div class="modal" id="curModal" role="dialog" aria-labelledby="modalTitle" aria-modal="true" aria-hidden="true" tabindex="-1" inert>
   <div class="modal-head">
     <div class="modal-grip"></div>
     <h3 id="modalTitle">Choose currency</h3>
+    <button id="closeCurrencyBtn" class="modal-close" type="button" aria-label="Close currency picker" tabindex="-1">×</button>
   </div>
   <div class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <input id="curSearch" placeholder="Search currency or country" autocomplete="off"/>
+    <input id="curSearch" placeholder="Search currency or country" autocomplete="off" aria-label="Search currency or country" tabindex="-1"/>
   </div>
   <div class="modal-list" id="modalList"></div>
 </div>
@@ -749,17 +750,43 @@ const defaultState = {
   defVat: 0,
 };
 
+let settingsUnreadable = false;
+let savedSettingsSnapshot = null;
 let state = loadState();
 let rates = loadRates();
 
+function validateState(data) {
+  if (!data || !Array.isArray(data.pinned) || !data.pinned.every(code => typeof code === "string" && Object.hasOwn(CURRENCIES, code)) || !Object.hasOwn(CURRENCIES, data.selectedCurrency) || !["USD2FX","FX2USD"].includes(data.direction) || typeof data.amount !== "string" || typeof data.pinAmount !== "string" || !["taxRate","vatRate","defTaxRate","defVat"].every(key => Number.isFinite(data[key]))) throw Error("Invalid TravelFX backup.");
+  return Object.fromEntries(Object.keys(defaultState).map(key => [key, data[key]]));
+}
+
 const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelFX",
 read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
-  validate(data) {
-    if (!data || !Array.isArray(data.pinned) || !data.pinned.every(code => typeof code === "string" && Object.hasOwn(CURRENCIES, code)) || !Object.hasOwn(CURRENCIES, data.selectedCurrency) || !["USD2FX","FX2USD"].includes(data.direction) || typeof data.amount !== "string" || typeof data.pinAmount !== "string" || !["taxRate","vatRate","defTaxRate","defVat"].every(key => Number.isFinite(data[key]))) throw Error("Invalid TravelFX backup.");
-    return Object.fromEntries(Object.keys(defaultState).map(key => [key, data[key]]));
-  },
+  validate: validateState,
   apply(data) {
-    localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; render(); updateRatesMeta(); return true;
+    const previous = savedSnapshot(STORE_KEY), encoded = JSON.stringify(data);
+    if (previous === undefined) throw Error("Could not read saved settings. Nothing was restored. Keep your backup file and retry when storage is available.");
+    try {
+      localStorage.setItem(STORE_KEY, encoded);
+      if (savedSnapshot(STORE_KEY) !== encoded) throw Error("Settings were not retained");
+    } catch {
+      let recovered = true;
+      try {
+        if (savedSnapshot(STORE_KEY) !== previous) {
+          if (previous === null) localStorage.removeItem(STORE_KEY);
+          else localStorage.setItem(STORE_KEY, previous);
+        }
+        if (savedSnapshot(STORE_KEY) !== previous) recovered = false;
+      } catch { recovered = false; }
+      throw Error(recovered
+        ? "Backup could not be saved. Previous settings kept; resolve storage availability and retry."
+        : "Backup could not be saved or fully recovered. Keep your backup and save a current copy before reloading or retrying.");
+    }
+    savedSettingsSnapshot = encoded; state = data; settingsUnreadable = false;
+    document.getElementById("settingsSaveFailure").hidden = true;
+    try { render(); updateRatesMeta(); }
+    catch { return {warning: "The view could not refresh. Reload the app to view your restored settings."}; }
+    return true;
   }
 });
 { const button = document.getElementById("autoBackupButton");
@@ -768,21 +795,49 @@ if (button && autoBackup) { button.hidden = false; button.addEventListener("clic
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
+    savedSettingsSnapshot = raw;
     if (!raw) return { ...defaultState };
-    return { ...defaultState, ...JSON.parse(raw) };
-  } catch { return { ...defaultState }; }
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw Error("Unreadable settings");
+    const candidate = { ...defaultState, ...saved };
+    validateState(candidate);
+    return candidate;
+  } catch { settingsUnreadable = true; return { ...defaultState }; }
 }
 function saveState() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    const encoded = JSON.stringify(state);
+    if (localStorage.getItem(STORE_KEY) !== savedSettingsSnapshot) {
+      const conflict = Error("Settings changed in another tab"); conflict.code = "SETTINGS_CONFLICT"; throw conflict;
+    }
+    localStorage.setItem(STORE_KEY, encoded);
+    if (localStorage.getItem(STORE_KEY) !== encoded) throw Error("Settings were not retained");
+    savedSettingsSnapshot = encoded;
+    settingsUnreadable = false;
+    document.getElementById("settingsSaveFailure").hidden = true;
+    document.getElementById("settingsRecovery").hidden = true;
     autoBackup?.capture();
-  } catch {}
+    return true;
+  } catch (error) {
+    const conflict = error.code === "SETTINGS_CONFLICT";
+    document.getElementById("settingsSaveMessage").textContent = conflict
+      ? "Another tab changed your saved settings. Your edits remain on this page. Export a backup before reloading latest if you want to keep them."
+      : "Your changes could not be saved. Keep this page open and retry, or export a backup from Settings.";
+    document.getElementById("reloadLatestSettings").hidden = !conflict;
+    document.getElementById("settingsSaveFailure").hidden = false;
+    return false;
+  }
+}
+function savedSnapshot(key) {
+  try { return localStorage.getItem(key); } catch { return undefined; }
 }
 function loadRates() {
   try {
-    const raw = localStorage.getItem(RATES_KEY);
+    const raw = savedSnapshot(RATES_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const cached = JSON.parse(raw);
+    if (!cached || !validRateTable(cached.rates)) throw Error("Unreadable rates");
+    return cached;
   } catch { return null; }
 }
 function saveRates(r) {
@@ -811,35 +866,85 @@ function fmtRel(ts) {
 }
 
 /* RATES */
-async function fetchRates() {
+function validRateTable(table) {
+  return table && typeof table === "object" && !Array.isArray(table) &&
+    table.USD === 1 && Object.entries(table).every(([code, rate]) =>
+      /^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0);
+}
+function rateSourceTime(item) {
+  return Number.isFinite(item?.providerUpdated) && item.providerUpdated > 0 && item.providerUpdated <= Date.now() ? item.providerUpdated : null;
+}
+let pendingRateRefresh = null, rateRevision = 0;
+function fetchRates() {
+  if (pendingRateRefresh) return pendingRateRefresh;
+  pendingRateRefresh = refreshRates().finally(() => { pendingRateRefresh = null; });
+  return pendingRateRefresh;
+}
+async function refreshRates() {
+  const revision = rateRevision, savedAtStart = savedSnapshot(RATES_KEY);
   setStatus("loading", "Updating…");
   spinRefresh(true);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(RATES_URL, { cache: "no-store" });
+    const res = await fetch(RATES_URL, { cache: "no-store", signal: controller.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!data || data.result !== "success" || !data.rates) throw new Error("Bad payload");
-    rates = {
+    if (revision !== rateRevision) {
+      setStatus("cached", "Cached"); render(); return false;
+    }
+    // A completed peer restore/update wins over this already-pending request.
+    // A later Refresh can deliberately replace it; this is not a storage lock.
+    if (savedSnapshot(RATES_KEY) !== savedAtStart) {
+      rates = loadRates() || rates;
+      setStatus(rates ? "cached" : "error", rates ? "Cached" : "Offline");
+      render(); return false;
+    }
+    if (!data || data.result !== "success" || data.base_code !== "USD" || !validRateTable(data.rates) ||
+        !Object.keys(data.rates).some(code => code !== "USD" && Object.hasOwn(CURRENCIES, code))) {
+      throw new Error("Bad payload");
+    }
+    const candidate = {
       rates: data.rates,
       fetched: Date.now(),
       source: "live",
-      providerUpdated: data.time_last_update_unix ? data.time_last_update_unix * 1000 : null,
+      providerUpdated: Number.isFinite(data.time_last_update_unix) && data.time_last_update_unix > 0 && data.time_last_update_unix <= 8640000000000 ? data.time_last_update_unix * 1000 : null,
     };
+    // Compare only known, non-future source timestamps; unknown legacy times
+    // retain their existing behavior and are not treated as ordered versions.
+    const saved = loadRates();
+    const latest = [rates, saved].filter(item => rateSourceTime(item) !== null)
+      .reduce((best, item) => !best || rateSourceTime(item) > rateSourceTime(best) ? item : best, null);
+    if (rateSourceTime(candidate) !== null && latest && rateSourceTime(latest) > rateSourceTime(candidate)) {
+      rates = latest;
+      setStatus("cached", "Cached");
+      render();
+      return false;
+    }
+    rates = candidate;
     saveRates(rates);
     setStatus("live", "Live");
     render();
     return true;
   } catch (e) {
+    if (revision === rateRevision) {
+      const saved = loadRates();
+      if (saved && (savedSnapshot(RATES_KEY) !== savedAtStart ||
+          (rateSourceTime(saved) !== null && (rateSourceTime(rates) === null || rateSourceTime(saved) > rateSourceTime(rates))))) rates = saved;
+    }
     if (rates && rates.rates) setStatus("cached", "Cached");
     else setStatus("error", "Offline");
     render();
     return false;
   } finally {
+    clearTimeout(timeout);
     spinRefresh(false);
     updateRatesMeta();
   }
 }
 function spinRefresh(on) {
+  const button = document.getElementById("refreshBtn");
+  if (button) button.disabled = on;
   const el = document.getElementById("refreshIcon");
   if (!el) return;
   el.classList.toggle("spin", !!on);
@@ -855,7 +960,7 @@ function updateRatesMeta() {
   if (!rates) { meta.textContent = "No rates yet — tap Refresh to fetch."; return; }
   const fetchedAgo = fmtRel(rates.fetched);
   const provider = rates.providerUpdated ? new Date(rates.providerUpdated).toLocaleString() : "—";
-  meta.innerHTML = `Last update <strong>${fetchedAgo}</strong> · provider <em>${provider}</em><br/>${Object.keys(rates.rates||{}).length} currencies cached.`;
+  meta.innerHTML = `Last checked <strong>${fetchedAgo}</strong> · Rates updated <em>${provider}</em><br/>${Object.keys(rates.rates||{}).length} currencies cached.`;
 }
 function rateOf(code) {
   if (!rates || !rates.rates) return null;
@@ -900,7 +1005,10 @@ function calcFXtoUSD(input, code) {
 }
 
 /* RENDER */
-function render() { renderConvert(); renderPinned(); renderSettings(); }
+function render() {
+  document.getElementById("settingsRecovery").hidden = !settingsUnreadable;
+  renderConvert(); renderPinned(); renderSettings();
+}
 
 function renderConvert() {
   const code = state.selectedCurrency;
@@ -1048,20 +1156,34 @@ function renderSettings() {
 }
 
 /* MODAL */
-let modalMode = "select";
+let modalMode = "select", modalOpener = null;
 function openCurrencyModal(mode = "select") {
+  const modal = document.getElementById("curModal");
+  if (!modal.classList.contains("open")) modalOpener = document.activeElement;
   modalMode = mode;
   document.getElementById("modalTitle").textContent =
     mode === "pin" ? "Pin currencies" : "Choose currency";
   document.getElementById("curSearch").value = "";
   renderModalList("");
   document.getElementById("modalBack").classList.add("open");
-  document.getElementById("curModal").classList.add("open");
-  setTimeout(() => document.getElementById("curSearch").focus(), 250);
+  modal.inert = false;
+  modal.setAttribute("aria-hidden", "false");
+  modal.querySelectorAll("input,button").forEach(el => el.tabIndex = 0);
+  document.querySelector(".app").inert = true;
+  modal.classList.add("open");
+  document.getElementById("curSearch").focus({preventScroll:true});
 }
 function closeCurrencyModal() {
   document.getElementById("modalBack").classList.remove("open");
-  document.getElementById("curModal").classList.remove("open");
+  const modal = document.getElementById("curModal");
+  modal.classList.remove("open");
+  modal.inert = true;
+  modal.setAttribute("aria-hidden", "true");
+  modal.querySelectorAll("input,button").forEach(el => el.tabIndex = -1);
+  document.querySelector(".app").inert = false;
+  const opener = modalOpener?.isConnected ? modalOpener : document.getElementById("curPickBtn");
+  modalOpener = null;
+  opener.focus({preventScroll:true});
 }
 function renderModalList(query) {
   const list = document.getElementById("modalList");
@@ -1094,7 +1216,15 @@ function renderModalList(query) {
         <svg viewBox="0 0 24 24" fill="${isPinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 17v5M5 12h14a3 3 0 003-3l-3-6H5L2 9a3 3 0 003 3z"/></svg>
       </button>
     `;
-    row.querySelector(".pin-tog").onclick = (e) => {
+    const choice = document.createElement(modalMode === "select" ? "button" : "div");
+    choice.className = "currency-choice";
+    if (modalMode === "select") { choice.type = "button"; choice.setAttribute("aria-label", `Choose ${code} ${m.name}`); }
+    choice.append(row.querySelector(".flag"), row.querySelector(".meta"));
+    row.prepend(choice);
+    const pin = row.querySelector(".pin-tog");
+    pin.dataset.code = code;
+    pin.onclick = (e) => {
+      const restoreFocus = document.activeElement === e.currentTarget;
       e.stopPropagation();
       if (state.pinned.includes(code)) {
         state.pinned = state.pinned.filter(c => c !== code);
@@ -1105,6 +1235,7 @@ function renderModalList(query) {
       }
       saveState(); render();
       renderModalList(document.getElementById("curSearch").value);
+      if (restoreFocus) list.querySelector(`.pin-tog[data-code="${code}"]`)?.focus({preventScroll:true});
     };
     row.onclick = () => {
       if (modalMode === "select") {
@@ -1117,7 +1248,11 @@ function renderModalList(query) {
     count++;
   }
   if (!count) {
-    list.innerHTML = `<div class="empty"><div class="em">🔍</div>No currencies match "${query}"</div>`;
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const icon = document.createElement("div"); icon.className = "em"; icon.textContent = "🔍";
+    empty.append(icon, document.createTextNode(`No currencies match "${query}"`));
+    list.append(empty);
   }
 }
 
@@ -1139,32 +1274,82 @@ function exportJson() {
   URL.revokeObjectURL(url);
   toast("Backup file saved");
 }
+let nativeImportSelection = 0;
 function importJsonFile(file) {
+  const selection = ++nativeImportSelection;
+  const selectedState = JSON.stringify(state), selectedSettings = savedSnapshot(STORE_KEY);
   const fr = new FileReader();
   fr.onload = () => {
+    if (selection !== nativeImportSelection) return;
     try {
       const data = JSON.parse(fr.result);
-      if (data.state && typeof data.state === "object") {
-        state = { ...defaultState, ...data.state };
-        saveState();
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid backup");
+      let nextState = null, nextRates = null;
+      if (data.state != null) {
+        if (typeof data.state !== "object" || Array.isArray(data.state)) throw Error("Invalid settings");
+        nextState = { ...defaultState, ...data.state };
+        validateState(nextState);
       }
-      if (data.rates && data.rates.rates) {
-        rates = data.rates;
-        saveRates(rates);
+      if (data.rates != null) {
+        if (!validRateTable(data.rates.rates)) throw Error("Invalid rates");
+        nextRates = data.rates;
       }
+      if (nextState) {
+        const currentSettings = savedSnapshot(STORE_KEY);
+        if (selectedSettings === undefined || currentSettings === undefined) {
+          toast("Could not read saved settings. Nothing was imported. Keep your backup and retry when storage is available.", true);
+          return;
+        }
+        if (currentSettings !== selectedSettings || JSON.stringify(state) !== selectedState) {
+          toast("Settings changed while the backup was being read. Nothing was imported. Review your changes, then select the file again.", true);
+          return;
+        }
+      }
+      // Validate the complete file before changing either saved data set.
+      const changes = [];
+      if (nextState) changes.push([STORE_KEY, JSON.stringify(nextState)]);
+      if (nextRates) changes.push([RATES_KEY, JSON.stringify(nextRates)]);
+      const completed = [];
+      try {
+        for (const [key, value] of changes) {
+          const previous = localStorage.getItem(key);
+          localStorage.setItem(key, value);
+          completed.push([key, previous]);
+          if (localStorage.getItem(key) !== value) throw Error("Storage did not retain the backup");
+        }
+      } catch {
+        let recovered = true;
+        for (const [key, previous] of completed.reverse()) {
+          try {
+            if (previous === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, previous);
+            if (localStorage.getItem(key) !== previous) recovered = false;
+          } catch { recovered = false; }
+        }
+        toast(recovered ? "Backup could not be saved. Previous data kept; free storage and retry." : "Backup could not be saved or fully restored. Keep your backup file and reload before retrying.", true);
+        return;
+      }
+      if (nextState) {
+        state = nextState; savedSettingsSnapshot = JSON.stringify(nextState); settingsUnreadable = false;
+        document.getElementById("settingsRecovery").hidden = true;
+        document.getElementById("settingsSaveFailure").hidden = true;
+      }
+      if (nextRates) { rates = nextRates; rateRevision++; setStatus("cached", "Cached"); }
       render(); updateRatesMeta();
+      if (nextState) autoBackup?.capture();
       toast("Backup imported ✓");
     } catch {
       toast("Invalid backup file", true);
     }
   };
+  fr.onerror = () => { if (selection === nativeImportSelection) toast("Could not read backup file", true); };
   fr.readAsText(file);
 }
 function exportXlsx() {
   if (typeof XLSX === "undefined") { toast("Excel library not loaded", true); return; }
   const wb = XLSX.utils.book_new();
 
-  const usd = parseFloat(state.pinAmount) || 100;
+  const usd = parseFloat(state.pinAmount) || 0;
   const pinRows = [["TravelFX — Pinned currencies", ""], [`USD basis: $${usd}`, ""], [], ["Code","Name","Rate (1 USD =)","Value"]];
   state.pinned.forEach(c => {
     const m = CURRENCIES[c]; const r = rateOf(c);
@@ -1242,6 +1427,15 @@ function bind() {
 
   document.getElementById("curPickBtn").onclick = () => openCurrencyModal("select");
   document.getElementById("modalBack").onclick = closeCurrencyModal;
+  document.getElementById("closeCurrencyBtn").onclick = closeCurrencyModal;
+  document.getElementById("curModal").addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); closeCurrencyModal(); return; }
+    if (e.key !== "Tab") return;
+    const controls = [...e.currentTarget.querySelectorAll("input,button")].filter(el => !el.disabled && el.tabIndex >= 0);
+    const first = controls[0], last = controls.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   document.getElementById("curSearch").oninput = (e) => renderModalList(e.target.value);
 
   document.getElementById("amountInput").oninput = (e) => {
@@ -1277,10 +1471,14 @@ function bind() {
 
   document.getElementById("exportJsonBtn").onclick = exportJson;
   document.getElementById("exportXlsxBtn").onclick = exportXlsx;
+  document.getElementById("retrySettingsSave").onclick = saveState;
+  document.getElementById("reloadLatestSettings").onclick = () => location.reload();
+  document.getElementById("importFile").oncancel = () => { nativeImportSelection++; };
   document.getElementById("importJsonBtn").onclick = () => document.getElementById("importFile").click();
   document.getElementById("importFile").onchange = (e) => {
     const f = e.target.files[0];
     if (f) importJsonFile(f);
+    else nativeImportSelection++;
     e.target.value = "";
   };
 

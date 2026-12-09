@@ -141,8 +141,10 @@
         if(!g.confirm('Restore '+name+' from this copy? It will replace the data this backup covers.'))return;
         const ok=await apply(data);
         if(ok===false)throw new Error('Restore did not complete successfully.');
+        // A warning describes a committed adapter outcome, not an apply failure.
+        const restored='Backup restored.'+(typeof ok?.warning==='string'?' '+ok.warning:'');
         capture(data);
-        issue='Backup restored.';update();
+        issue=restored;update();
       }catch(e){issue=e.message||'Unable to restore this copy.';update();}
     }
     function saveFile(item) {
@@ -161,11 +163,14 @@
       if(!panel?.open)return;
       const focus=document.activeElement, label=focus?.textContent;
       try{
-        const s=state(),h=document.createElement('h2');h.id=key+'-heading';h.textContent='Auto Backup';
+        let s, settingsWarning='';
+        try{s=state();}catch(e){s={folder:null};settingsWarning='Auto Backup needs attention: '+(e.message||'Could not read folder settings.');}
+        const h=document.createElement('h2');h.id=key+'-heading';h.textContent='Auto Backup';
         const helper=paragraph('Auto Backup writes only to the folder you select. It keeps two verified copies there and does not create app or browser backup copies.');
         const status=paragraph(issue||external||'');status.setAttribute('role','status');
         panel.replaceChildren(h,helper);
-        if(supportsFolder){
+        if(settingsWarning)panel.append(paragraph(settingsWarning));
+        else if(supportsFolder){
           panel.append(paragraph(s.folder?'Selected folder: '+s.folder.name:'Choose a writable folder to turn on Auto Backup.'));
           if(!s.folder)panel.append(button('Choose folder',connect));
           else panel.append(button('Reconnect folder',reconnect),button('Disconnect folder',disconnect),button('Choose another folder',connect));

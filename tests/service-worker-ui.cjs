@@ -97,6 +97,7 @@ const server = http.createServer((req, res) => {
     await page.evaluate(()=>localStorage.setItem('auto-backup-files-v2:travelfx','{unfinished'));
     await page.locator('#autoBackupButton').click();
     assert.match(await page.locator('dialog').innerText(),/Auto Backup needs attention/);
+    await page.evaluate(()=>document.querySelector('dialog [role="status"]').textContent='');
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('dialog input[type="file"]').setInputFiles({name:'synthetic-metadata-recovery.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...automatic,data:{...automatic.data,amount:'63'}}))});
     await page.waitForFunction(()=>document.querySelector('dialog [role="status"]').textContent==='Backup restored.');

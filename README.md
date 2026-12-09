@@ -122,9 +122,9 @@ CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
 ```
 
 The release test serves the prior published PR commit from the local Git object
-store (`cdf30baa3a6e27b02457caa2613bcc12e92cb6cf`) and the current working files
+store (`0e760593ffe3a7604bed85af83f4e4d8d7392c81`) and the current working files
 at one localhost origin. Keep that commit available when running this check.
-It observes the real v11-to-v12 worker/controller/cache transition with populated
+It observes the real v12-to-v13 worker/controller/cache transition with populated
 synthetic settings, rate and older-recovery stores, then tests failed navigation,
 true offline startup, native and older automatic-file recovery, and keyboard
 focus return. It performs no GitHub write or production application request.
@@ -155,3 +155,38 @@ invalid imports do not write and valid export remains available.
 A completed peer rate restore/update also wins over an already-pending refresh,
 even for deliberately older source timestamps. A new explicit Refresh remains
 available. This snapshot guard is optimistic, not a cross-tab storage lock.
+
+### Storage ownership and recovery
+
+| Writer | Owns | Failure/recovery boundary |
+|---|---|---|
+| Ordinary controls through `saveState` | Saved settings, then external backup capture | Refused/discarded writes keep the current model and show Retry/Export. A known peer conflict requires reviewing/exporting edits before Reload latest. |
+| Rate refresh | Rate table only | Bounded request; preserves usable cache and observes completed peer updates. It does not write settings or user amounts. |
+| Native JSON restore | Supplied settings and optional rates | Validate both sections before writes; verify each write; roll back completed writes in reverse on failure. Publish the model only after success. |
+| Automatic adapter | Validated settings only | Keeps the deliberate TravelFX legacy/current format and external-only destination. It does not restore rates. |
+| JSON/Excel export | Downloaded file only | JSON includes the current in-memory model, including ordinary edits that failed to save. Excel is a review export, not a restore format. |
+
+A delayed native settings file refuses to overwrite settings changed locally or
+by a peer while its bytes were being read, including an unsaved in-memory edit.
+Nothing from a combined file is written on that refusal. Review your current
+edits, then select the file again to deliberately apply it. An unavailable saved
+settings read asks you to keep the file and retry; rates-only restore remains
+available and does not replace settings. Current/legacy partial settings and
+missing/null rates retain their established behavior.
+
+```sh
+CHROMIUM_PATH=/path/to/chromium node tests/native-state-order-ui.cjs
+```
+
+For failed saves, keep the page open and export JSON before closing or reloading
+if those edits matter. If an import says previous data was kept, retain the
+source file, resolve storage availability and retry. If rollback itself failed,
+keep both the source backup and a separate current export; reload to inspect the
+actual saved state before another restore. Do not clear site data as recovery.
+
+Code rollback and data restoration are different operations: reverting reviewed
+code does not undo stored writes. Keep these review PRs unmerged until approved;
+a future code rollback should retain storage and use a compatible reviewed
+revision. Choose a data backup deliberately, rather than automatically restoring
+an older file when reverting code. These checks are optimistic and best effort;
+they do not provide multi-key crash safety or a cross-document lock.

@@ -806,12 +806,12 @@ function saveState() {
     return false;
   }
 }
-function savedRateSnapshot() {
-  try { return localStorage.getItem(RATES_KEY); } catch { return undefined; }
+function savedSnapshot(key) {
+  try { return localStorage.getItem(key); } catch { return undefined; }
 }
 function loadRates() {
   try {
-    const raw = savedRateSnapshot();
+    const raw = savedSnapshot(RATES_KEY);
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached || !validRateTable(cached.rates)) throw Error("Unreadable rates");
@@ -859,7 +859,7 @@ function fetchRates() {
   return pendingRateRefresh;
 }
 async function refreshRates() {
-  const revision = rateRevision, savedAtStart = savedRateSnapshot();
+  const revision = rateRevision, savedAtStart = savedSnapshot(RATES_KEY);
   setStatus("loading", "Updating…");
   spinRefresh(true);
   const controller = new AbortController();
@@ -873,7 +873,7 @@ async function refreshRates() {
     }
     // A completed peer restore/update wins over this already-pending request.
     // A later Refresh can deliberately replace it; this is not a storage lock.
-    if (savedRateSnapshot() !== savedAtStart) {
+    if (savedSnapshot(RATES_KEY) !== savedAtStart) {
       rates = loadRates() || rates;
       setStatus(rates ? "cached" : "error", rates ? "Cached" : "Offline");
       render(); return false;
@@ -907,7 +907,7 @@ async function refreshRates() {
   } catch (e) {
     if (revision === rateRevision) {
       const saved = loadRates();
-      if (saved && (savedRateSnapshot() !== savedAtStart ||
+      if (saved && (savedSnapshot(RATES_KEY) !== savedAtStart ||
           (rateSourceTime(saved) !== null && (rateSourceTime(rates) === null || rateSourceTime(saved) > rateSourceTime(rates))))) rates = saved;
     }
     if (rates && rates.rates) setStatus("cached", "Cached");
@@ -1255,6 +1255,7 @@ function exportJson() {
 let nativeImportSelection = 0;
 function importJsonFile(file) {
   const selection = ++nativeImportSelection;
+  const selectedState = JSON.stringify(state), selectedSettings = savedSnapshot(STORE_KEY);
   const fr = new FileReader();
   fr.onload = () => {
     if (selection !== nativeImportSelection) return;
@@ -1270,6 +1271,17 @@ function importJsonFile(file) {
       if (data.rates != null) {
         if (!validRateTable(data.rates.rates)) throw Error("Invalid rates");
         nextRates = data.rates;
+      }
+      if (nextState) {
+        const currentSettings = savedSnapshot(STORE_KEY);
+        if (selectedSettings === undefined || currentSettings === undefined) {
+          toast("Could not read saved settings. Nothing was imported. Keep your backup and retry when storage is available.", true);
+          return;
+        }
+        if (currentSettings !== selectedSettings || JSON.stringify(state) !== selectedState) {
+          toast("Settings changed while the backup was being read. Nothing was imported. Review your changes, then select the file again.", true);
+          return;
+        }
       }
       // Validate the complete file before changing either saved data set.
       const changes = [];

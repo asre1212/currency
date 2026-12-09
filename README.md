@@ -122,9 +122,32 @@ CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
 ```
 
 The release test serves the prior published PR commit from the local Git object
-store (`2d35890f15ced834e72fdcbc542ac21b4b96e7d4`) and the current working files
+store (`c58c98e1c532880e2fab37998bb9c864bedf4a63`) and the current working files
 at one localhost origin. Keep that commit available when running this check.
-It observes the real v9-to-v10 worker/controller/cache transition with populated
+It observes the real v10-to-v11 worker/controller/cache transition with populated
 synthetic settings, rate and older-recovery stores, then tests failed navigation,
 true offline startup, native and older automatic-file recovery, and keyboard
 focus return. It performs no GitHub write or production application request.
+
+Refresh ordering compares known, non-future provider update timestamps and keeps
+a newer usable in-memory or saved table when an older response arrives. A failed
+refresh can adopt a newer known saved table from another tab. Equal/unknown
+timestamps retain their prior behavior; these are optimistic checks, not an
+atomic cross-tab protocol. A same-page native rate restore takes precedence
+over an already pending refresh. No rate-provider request contains user amounts.
+
+Additional phase-seven local checks:
+
+```sh
+CHROMIUM_PATH=/path/to/chromium node tests/rate-order-ui.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/phone-flow-ui.cjs
+```
+
+The phone check exercises 280/320/390 CSS-pixel widths with ordinary and controlled
+doubled authored text. It enlarges explicit stylesheet and inline pixel font
+declarations through CSSOM, preserving viewport and root units, and disables transitions to measure settled
+font sizes. This diagnoses
+reflow and clipped actions; it is not physical Dynamic Type, browser zoom or an
+accessibility certification. Header, buttons, pin rows, direction controls, comparison values and small fields wrap/grow
+without removing actions. Escape in the picker leaves the current amount intact;
+invalid imports do not write and valid export remains available.

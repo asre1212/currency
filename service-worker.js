@@ -1,5 +1,5 @@
 /* TravelFX service worker — offline shell */
-const CACHE = "travelfx-v10";
+const CACHE = "travelfx-v11";
 const ASSETS = [
   "./",
   "./index.html",

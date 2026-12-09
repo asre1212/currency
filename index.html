@@ -764,7 +764,26 @@ const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelF
 read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
   validate: validateState,
   apply(data) {
-    localStorage.setItem(STORE_KEY, JSON.stringify(data)); savedSettingsSnapshot = JSON.stringify(data); state = data; settingsUnreadable = false; document.getElementById("settingsSaveFailure").hidden = true; render(); updateRatesMeta(); return true;
+    const previous = savedSnapshot(STORE_KEY), encoded = JSON.stringify(data);
+    if (previous === undefined) throw Error("Could not read saved settings. Nothing was restored. Keep your backup file and retry when storage is available.");
+    try {
+      localStorage.setItem(STORE_KEY, encoded);
+      if (savedSnapshot(STORE_KEY) !== encoded) throw Error("Settings were not retained");
+    } catch {
+      let recovered = true;
+      try {
+        if (savedSnapshot(STORE_KEY) !== previous) {
+          if (previous === null) localStorage.removeItem(STORE_KEY);
+          else localStorage.setItem(STORE_KEY, previous);
+        }
+        if (savedSnapshot(STORE_KEY) !== previous) recovered = false;
+      } catch { recovered = false; }
+      throw Error(recovered
+        ? "Backup could not be saved. Previous settings kept; resolve storage availability and retry."
+        : "Backup could not be saved or fully recovered. Keep your backup and save a current copy before reloading or retrying.");
+    }
+    savedSettingsSnapshot = encoded; state = data; settingsUnreadable = false;
+    document.getElementById("settingsSaveFailure").hidden = true; render(); updateRatesMeta(); return true;
   }
 });
 { const button = document.getElementById("autoBackupButton");

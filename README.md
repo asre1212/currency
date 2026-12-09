@@ -122,9 +122,9 @@ CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
 ```
 
 The release test serves the prior published PR commit from the local Git object
-store (`0e760593ffe3a7604bed85af83f4e4d8d7392c81`) and the current working files
+store (`57dfcd374ed8bf7c37299faed405f2c69caf34b0`) and the current working files
 at one localhost origin. Keep that commit available when running this check.
-It observes the real v12-to-v13 worker/controller/cache transition with populated
+It observes the real v13-to-v14 worker/controller/cache transition with populated
 synthetic settings, rate and older-recovery stores, then tests failed navigation,
 true offline startup, native and older automatic-file recovery, and keyboard
 focus return. It performs no GitHub write or production application request.
@@ -190,3 +190,14 @@ a future code rollback should retain storage and use a compatible reviewed
 revision. Choose a data backup deliberately, rather than automatically restoring
 an older file when reverting code. These checks are optimistic and best effort;
 they do not provide multi-key crash safety or a cross-document lock.
+
+Automatic settings restore also verifies the saved value before adopting its new
+model. Discarded or altered writes keep the prior model; completed changes are
+restored to the previous raw value where possible. A recovery failure asks you
+to retain the source backup and save the current in-memory copy before reload.
+This is best effort, not a cross-tab lock or guaranteed rollback. Rates and old
+recovery slots are unchanged by this settings-only apply.
+
+```sh
+CHROMIUM_PATH=/path/to/chromium node tests/automatic-restore-ui.cjs
+```

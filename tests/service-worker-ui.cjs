@@ -94,6 +94,17 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('travelfx.v1')).amount), '54');
     assert.equal(await page.evaluate(() => localStorage.getItem('auto-backup-files-v2:travelfx')), null);
     await page.getByRole('button', {name:'Close', exact:true}).click();
+    await page.evaluate(()=>localStorage.setItem('auto-backup-files-v2:travelfx','{unfinished'));
+    await page.locator('#autoBackupButton').click();
+    assert.match(await page.locator('dialog').innerText(),/Auto Backup needs attention/);
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('dialog input[type="file"]').setInputFiles({name:'synthetic-metadata-recovery.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...automatic,data:{...automatic.data,amount:'63'}}))});
+    await page.waitForFunction(()=>document.querySelector('dialog [role="status"]').textContent==='Backup restored.');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('travelfx.v1')).amount),'63');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('auto-backup-files-v2:travelfx')),'{unfinished');
+    assert.match(await page.locator('dialog').innerText(),/Auto Backup needs attention/);
+    await page.getByRole('button',{name:'Close',exact:true}).click();
+    await page.evaluate(()=>localStorage.removeItem('auto-backup-files-v2:travelfx'));
     await page.evaluate(automatic => localStorage.setItem('auto-backup-v1:travelfx', JSON.stringify({enabled:false,slots:[{...automatic,data:{...automatic.data,amount:'71'}}]})), automatic);
     await page.reload({waitUntil:'load'});
     await page.locator('.nav button[data-view="settings"]').click();
@@ -162,7 +173,7 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(errors,[]);
     await page.evaluate(async () => {for (const key of await caches.keys()) if(key.startsWith('travelfx-')) await caches.delete(key);});
     await assert.rejects(page.reload({waitUntil:'load'}));
-    console.log(JSON.stringify({result:'pass',viewport:'390x844',checks:['actual entrypoint/worker','failed core install retains healthy shell','successful worker upgrade preserves sibling cache/registration and both offline apps','current automatic and legacy browser recovery without folder access','native JSON download/import and legacy partial settings','invalid backup leaves both stores unchanged','Refresh preserves good rates on malformed payload and429','503 healthy navigation fallback','true offline navigation','uncached asset network failure','offline rates JSON','synthetic storage retained','no horizontal overflow','no uncaught page errors','no-cache offline navigation fails explicitly']}));
+    console.log(JSON.stringify({result:'pass',viewport:'390x844',checks:['actual entrypoint/worker','failed core install retains healthy shell','successful worker upgrade preserves sibling cache/registration and both offline apps','current automatic and legacy browser recovery without folder access','unreadable-folder metadata keeps actual manual file controls and restore success','native JSON download/import and legacy partial settings','invalid backup leaves both stores unchanged','Refresh preserves good rates on malformed payload and429','503 healthy navigation fallback','true offline navigation','uncached asset network failure','offline rates JSON','synthetic storage retained','no horizontal overflow','no uncaught page errors','no-cache offline navigation fails explicitly']}));
     await context.close();
   } finally { if(browser) await browser.close();await new Promise(resolve=>server.close(resolve)); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

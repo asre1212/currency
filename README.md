@@ -65,7 +65,7 @@ No analytics. No accounts. Rate requests go directly from your browser to
 The app remains buildless. Development dependencies are used only for tests:
 
 ```sh
-npm install --ignore-scripts --no-package-lock
+npm ci --ignore-scripts
 npm test
 CHROMIUM_PATH=/path/to/chromium node tests/service-worker-ui.cjs
 CHROMIUM_PATH=/path/to/chromium node tests/startup-excel-ui.cjs

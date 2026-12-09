@@ -104,3 +104,27 @@ An unreadable automatic-backup folder configuration leaves manual file restore
 available and keeps its local success separate from folder attention. Both
 helper entry points retain the older TravelFX no-digest format and read-only
 legacy recovery slots; synthetic tests cover connection-metadata migration.
+
+Ordinary settings saves show a persistent retry/export notice if storage refuses
+or discards a write. An optimistic saved-value check also refuses known-stale
+settings from another tab, retaining the local edits for export and offering an
+explicit reload of the latest saved settings. This is not an atomic cross-tab
+transaction; truly simultaneous writes and older clients remain outside that
+check. A deliberately selected native or automatic restore keeps its existing
+replacement policy. Superseded/canceled native file reads are ignored before
+applying data, and current read errors are reported.
+
+Additional local release checks:
+
+```sh
+CHROMIUM_PATH=/path/to/chromium node tests/settings-recovery-ui.cjs
+CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
+```
+
+The release test serves the prior published PR commit from the local Git object
+store (`2d35890f15ced834e72fdcbc542ac21b4b96e7d4`) and the current working files
+at one localhost origin. Keep that commit available when running this check.
+It observes the real v9-to-v10 worker/controller/cache transition with populated
+synthetic settings, rate and older-recovery stores, then tests failed navigation,
+true offline startup, native and older automatic-file recovery, and keyboard
+focus return. It performs no GitHub write or production application request.

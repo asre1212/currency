@@ -443,6 +443,12 @@
     Existing saved data has not been replaced.
   </div>
 
+  <div id="settingsSaveFailure" class="card meta-line" role="alert" style="margin:12px 16px" hidden>
+    <span id="settingsSaveMessage">Your changes could not be saved. Keep this page open and retry, or export a backup from Settings.</span>
+    <button id="retrySettingsSave" type="button">Retry saving</button>
+    <button id="reloadLatestSettings" type="button" hidden>Reload latest</button>
+  </div>
+
   <div class="views">
 
     <!-- CONVERT -->
@@ -737,6 +743,7 @@ const defaultState = {
 };
 
 let settingsUnreadable = false;
+let savedSettingsSnapshot = null;
 let state = loadState();
 let rates = loadRates();
 
@@ -749,7 +756,7 @@ const autoBackup = globalThis.AutoBackup?.create({id: "travelfx", name: "TravelF
 read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[key]])),
   validate: validateState,
   apply(data) {
-    localStorage.setItem(STORE_KEY, JSON.stringify(data)); state = data; settingsUnreadable = false; render(); updateRatesMeta(); return true;
+    localStorage.setItem(STORE_KEY, JSON.stringify(data)); savedSettingsSnapshot = JSON.stringify(data); state = data; settingsUnreadable = false; document.getElementById("settingsSaveFailure").hidden = true; render(); updateRatesMeta(); return true;
   }
 });
 { const button = document.getElementById("autoBackupButton");
@@ -758,6 +765,7 @@ if (button && autoBackup) { button.hidden = false; button.addEventListener("clic
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
+    savedSettingsSnapshot = raw;
     if (!raw) return { ...defaultState };
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw Error("Unreadable settings");
@@ -768,11 +776,27 @@ function loadState() {
 }
 function saveState() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    const encoded = JSON.stringify(state);
+    if (localStorage.getItem(STORE_KEY) !== savedSettingsSnapshot) {
+      const conflict = Error("Settings changed in another tab"); conflict.code = "SETTINGS_CONFLICT"; throw conflict;
+    }
+    localStorage.setItem(STORE_KEY, encoded);
+    if (localStorage.getItem(STORE_KEY) !== encoded) throw Error("Settings were not retained");
+    savedSettingsSnapshot = encoded;
     settingsUnreadable = false;
+    document.getElementById("settingsSaveFailure").hidden = true;
     document.getElementById("settingsRecovery").hidden = true;
     autoBackup?.capture();
-  } catch {}
+    return true;
+  } catch (error) {
+    const conflict = error.code === "SETTINGS_CONFLICT";
+    document.getElementById("settingsSaveMessage").textContent = conflict
+      ? "Another tab changed your saved settings. Your edits remain on this page. Export a backup before reloading latest if you want to keep them."
+      : "Your changes could not be saved. Keep this page open and retry, or export a backup from Settings.";
+    document.getElementById("reloadLatestSettings").hidden = !conflict;
+    document.getElementById("settingsSaveFailure").hidden = false;
+    return false;
+  }
 }
 function loadRates() {
   try {
@@ -1186,9 +1210,12 @@ function exportJson() {
   URL.revokeObjectURL(url);
   toast("Backup file saved");
 }
+let nativeImportSelection = 0;
 function importJsonFile(file) {
+  const selection = ++nativeImportSelection;
   const fr = new FileReader();
   fr.onload = () => {
+    if (selection !== nativeImportSelection) return;
     try {
       const data = JSON.parse(fr.result);
       if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid backup");
@@ -1227,8 +1254,9 @@ function importJsonFile(file) {
         return;
       }
       if (nextState) {
-        state = nextState; settingsUnreadable = false;
+        state = nextState; savedSettingsSnapshot = JSON.stringify(nextState); settingsUnreadable = false;
         document.getElementById("settingsRecovery").hidden = true;
+        document.getElementById("settingsSaveFailure").hidden = true;
       }
       if (nextRates) { rates = nextRates; setStatus("cached", "Cached"); }
       render(); updateRatesMeta();
@@ -1238,6 +1266,7 @@ function importJsonFile(file) {
       toast("Invalid backup file", true);
     }
   };
+  fr.onerror = () => { if (selection === nativeImportSelection) toast("Could not read backup file", true); };
   fr.readAsText(file);
 }
 function exportXlsx() {
@@ -1366,10 +1395,14 @@ function bind() {
 
   document.getElementById("exportJsonBtn").onclick = exportJson;
   document.getElementById("exportXlsxBtn").onclick = exportXlsx;
+  document.getElementById("retrySettingsSave").onclick = saveState;
+  document.getElementById("reloadLatestSettings").onclick = () => location.reload();
+  document.getElementById("importFile").oncancel = () => { nativeImportSelection++; };
   document.getElementById("importJsonBtn").onclick = () => document.getElementById("importFile").click();
   document.getElementById("importFile").onchange = (e) => {
     const f = e.target.files[0];
     if (f) importJsonFile(f);
+    else nativeImportSelection++;
     e.target.value = "";
   };
 

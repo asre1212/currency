@@ -63,3 +63,21 @@ test('failed stale refresh displays a newer known peer cache without writing it 
   assert.equal(await w.fetchRates(),false);assert.equal(w.localStorage.getItem('travelfx.rates.v1'),raw);assert.match(w.document.querySelector('#curRate').textContent,/1\.20/);assert.equal(w.document.querySelector('#statusText').textContent,'Cached');
  }finally{dom.window.close();}
 });
+
+test('mid-refresh peer restore and malformed changed bytes are not overwritten',async()=>{
+ const {w,dom}=await app();try{
+  for(const raw of [JSON.stringify({rates:{USD:1,EUR:1.3},providerUpdated:1600000000000}),'{synthetic-unfinished']){
+   let finish;w.fetch=()=>new Promise(resolve=>finish=resolve);const pending=w.fetchRates();
+   w.localStorage.setItem('travelfx.rates.v1',raw);finish(response(data));
+   assert.equal(await pending,false);assert.equal(w.localStorage.getItem('travelfx.rates.v1'),raw);assert.equal(w.document.querySelector('#refreshBtn').disabled,false);assert.equal(w.document.querySelector('#statusText').textContent,'Cached');
+  }
+  w.fetch=async()=>response(data);assert.equal(await w.fetchRates(),true);assert.equal(JSON.parse(w.localStorage.getItem('travelfx.rates.v1')).rates.EUR,.9);
+ }finally{dom.window.close();}
+});
+test('failed pending refresh adopts deliberately older valid peer restore',async()=>{
+ const {w,dom}=await app();try{
+  let fail;w.fetch=()=>new Promise((_resolve,reject)=>fail=reject);const pending=w.fetchRates();
+  const raw=JSON.stringify({rates:{USD:1,EUR:1.35},providerUpdated:1600000000000});w.localStorage.setItem('travelfx.rates.v1',raw);fail(Error('Synthetic offline'));
+  assert.equal(await pending,false);assert.equal(w.localStorage.getItem('travelfx.rates.v1'),raw);assert.match(w.document.querySelector('#curRate').textContent,/1\.35/);
+ }finally{dom.window.close();}
+});

@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
   if (failedCore && requested === '/currency/manifest.json') {res.writeHead(503);res.end('synthetic temporary failure');return;}
   if (candidate && requested === '/currency/service-worker.js') {
     res.writeHead(200, {'Content-Type':'text/javascript','Cache-Control':'no-store'});
-    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v11','travelfx-v12'));return;
+    res.end(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').replace('travelfx-v12','travelfx-v13'));return;
   }
   if (unavailable && (requested === '/currency/' || requested === '/currency/index.html')) {
     res.writeHead(503, {'Content-Type': 'text/plain'}); res.end('unavailable'); return;
@@ -133,7 +133,7 @@ const server = http.createServer((req, res) => {
         worker.addEventListener('statechange',check);check();
       });
     });
-    assert.equal(await page.evaluate(() => caches.has('travelfx-v11')), true);
+    assert.equal(await page.evaluate(() => caches.has('travelfx-v12')), true);
     await context.setOffline(true);
     assert.equal((await page.reload({waitUntil:'load'})).status(), 200);
     assert.equal((await sibling.reload({waitUntil:'load'})).status(), 200);
@@ -146,7 +146,7 @@ const server = http.createServer((req, res) => {
     while (Date.now() < activationDeadline) {
       activated = await page.evaluate(async () => {
         const keys = await caches.keys(), registration = await navigator.serviceWorker.getRegistration();
-        return keys.includes('travelfx-v12') && !keys.includes('travelfx-v11') &&
+        return keys.includes('travelfx-v13') && !keys.includes('travelfx-v12') &&
           registration?.active?.state === 'activated' && navigator.serviceWorker.controller === registration.active;
       });
       if (activated) break;

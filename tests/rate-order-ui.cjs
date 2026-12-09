@@ -8,7 +8,7 @@ const server=http.createServer((req,res)=>{const rel=new URL(req.url,'http://loc
  await context.addInitScript(()=>{
   window.reviewPayload={result:'success',base_code:'USD',time_last_update_unix:1780000000,rates:{USD:1,EUR:.9,GBP:.8,JPY:145,MXN:18}};window.reviewHold=false;
   const response=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
-  window.fetch=()=>window.reviewFail?Promise.reject(Error('Synthetic offline')):window.reviewHold?new Promise(resolve=>window.reviewFinish=data=>resolve(response(data))):Promise.resolve(response(window.reviewPayload));
+  window.fetch=()=>window.reviewFail?Promise.reject(Error('Synthetic offline')):window.reviewHold?new Promise((resolve,reject)=>{window.reviewFinish=data=>resolve(response(data));window.reviewReject=reject;}):Promise.resolve(response(window.reviewPayload));
  });
  const a=await context.newPage(),b=await context.newPage(),errors=[];for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
  const url=`http://127.0.0.1:${server.address().port}/currency/`;await a.goto(url,{waitUntil:'load'});await a.waitForFunction(()=>document.querySelector('#statusText').textContent==='Live');await b.goto(url,{waitUntil:'load'});await b.waitForFunction(()=>document.querySelector('#statusText').textContent==='Live');
@@ -29,5 +29,18 @@ const server=http.createServer((req,res)=>{const rel=new URL(req.url,'http://loc
  await a.locator('#importFile').setInputFiles({name:'synthetic-selected-rates.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({rates:restored}))});await a.waitForFunction(()=>document.querySelector('#toast').textContent==='Backup imported ✓');
  const selected=await a.evaluate(()=>localStorage.getItem('travelfx.rates.v1'));await a.evaluate(()=>window.reviewFinish({...window.reviewPayload,time_last_update_unix:1780172800}));await a.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled);
  assert.equal(await a.evaluate(()=>localStorage.getItem('travelfx.rates.v1')),selected,'Chosen rate restore must not be discarded by an older in-flight refresh');assert.deepEqual(JSON.parse(selected),restored);assert.match(await a.locator('#curRate').textContent(),/1\.25/);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'pass',checks:['real two-tab delayed older provider response retains new exact saved table','stale completion displays the newer Cached conversion','failed stale refresh uses newer known peer cache','explicit selected native rate restore wins over pending refresh','controls restored/no pageerrors'],limits:['mocked provider','optimistic comparison only','no money operation']}));await context.close();
+ // A pending automatic response in another tab must not discard a deliberate restore.
+ for(const failure of [true,false]){
+  await a.evaluate(()=>{delete window.reviewFinish;window.reviewHold=true;});await a.locator('#refreshBtn').click();await a.waitForFunction(()=>typeof window.reviewFinish==='function');
+  const chosen={rates:{USD:1,EUR:failure?1.35:1.3,JPY:155},fetched:1600000000000,providerUpdated:1600000000000};
+  await b.locator('#importFile').setInputFiles({name:'synthetic-peer-chosen-rates.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({rates:chosen}))});await b.waitForFunction(()=>document.querySelector('#toast').textContent==='Backup imported ✓');
+  const exact=await b.evaluate(()=>localStorage.getItem('travelfx.rates.v1'));
+  if(failure)await a.evaluate(()=>window.reviewReject(Error('Synthetic failed pending refresh')));else await a.evaluate(()=>window.reviewFinish({...window.reviewPayload,time_last_update_unix:1780172800}));
+  await a.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled);
+  assert.equal(await a.evaluate(()=>localStorage.getItem('travelfx.rates.v1')),exact,'Peer selected restore must survive an older pending automatic response');
+  assert.match(await a.locator('#curRate').textContent(),failure?/1\.35/:/1\.30/,'Pending completion uses deliberately selected peer rate even when its source timestamp is older');
+ }
+ // A new explicit Refresh can update a previously chosen older table.
+ await a.evaluate(()=>{window.reviewHold=false;window.reviewPayload={...window.reviewPayload,time_last_update_unix:1780172800,rates:{...window.reviewPayload.rates,EUR:1.4}};});await a.locator('#refreshBtn').click();await a.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled);assert.match(await a.locator('#curRate').textContent(),/1\.40/);assert.equal(await a.locator('#statusText').textContent(),'Live');
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'pass',checks:['real two-tab delayed older provider response retains new exact saved table','stale completion displays the newer Cached conversion','failed stale refresh uses newer known peer cache','explicit selected native rate restore wins over pending refresh','cross-tab deliberately older restore wins success and failed pending refresh','new explicit Refresh remains usable','controls restored/no pageerrors'],limits:['mocked provider','optimistic comparison only','no money operation']}));await context.close();
 }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}})().catch(e=>{console.error(e);process.exitCode=1;});

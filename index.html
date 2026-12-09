@@ -806,9 +806,12 @@ function saveState() {
     return false;
   }
 }
+function savedRateSnapshot() {
+  try { return localStorage.getItem(RATES_KEY); } catch { return undefined; }
+}
 function loadRates() {
   try {
-    const raw = localStorage.getItem(RATES_KEY);
+    const raw = savedRateSnapshot();
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached || !validRateTable(cached.rates)) throw Error("Unreadable rates");
@@ -856,7 +859,7 @@ function fetchRates() {
   return pendingRateRefresh;
 }
 async function refreshRates() {
-  const revision = rateRevision;
+  const revision = rateRevision, savedAtStart = savedRateSnapshot();
   setStatus("loading", "Updating…");
   spinRefresh(true);
   const controller = new AbortController();
@@ -867,6 +870,13 @@ async function refreshRates() {
     const data = await res.json();
     if (revision !== rateRevision) {
       setStatus("cached", "Cached"); render(); return false;
+    }
+    // A completed peer restore/update wins over this already-pending request.
+    // A later Refresh can deliberately replace it; this is not a storage lock.
+    if (savedRateSnapshot() !== savedAtStart) {
+      rates = loadRates() || rates;
+      setStatus(rates ? "cached" : "error", rates ? "Cached" : "Offline");
+      render(); return false;
     }
     if (!data || data.result !== "success" || data.base_code !== "USD" || !validRateTable(data.rates) ||
         !Object.keys(data.rates).some(code => code !== "USD" && Object.hasOwn(CURRENCIES, code))) {
@@ -897,7 +907,8 @@ async function refreshRates() {
   } catch (e) {
     if (revision === rateRevision) {
       const saved = loadRates();
-      if (rateSourceTime(saved) !== null && (rateSourceTime(rates) === null || rateSourceTime(saved) > rateSourceTime(rates))) rates = saved;
+      if (saved && (savedRateSnapshot() !== savedAtStart ||
+          (rateSourceTime(saved) !== null && (rateSourceTime(rates) === null || rateSourceTime(saved) > rateSourceTime(rates))))) rates = saved;
     }
     if (rates && rates.rates) setStatus("cached", "Cached");
     else setStatus("error", "Offline");

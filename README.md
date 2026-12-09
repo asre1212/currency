@@ -122,9 +122,9 @@ CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
 ```
 
 The release test serves the prior published PR commit from the local Git object
-store (`c58c98e1c532880e2fab37998bb9c864bedf4a63`) and the current working files
+store (`cdf30baa3a6e27b02457caa2613bcc12e92cb6cf`) and the current working files
 at one localhost origin. Keep that commit available when running this check.
-It observes the real v10-to-v11 worker/controller/cache transition with populated
+It observes the real v11-to-v12 worker/controller/cache transition with populated
 synthetic settings, rate and older-recovery stores, then tests failed navigation,
 true offline startup, native and older automatic-file recovery, and keyboard
 focus return. It performs no GitHub write or production application request.
@@ -151,3 +151,7 @@ reflow and clipped actions; it is not physical Dynamic Type, browser zoom or an
 accessibility certification. Header, buttons, pin rows, direction controls, comparison values and small fields wrap/grow
 without removing actions. Escape in the picker leaves the current amount intact;
 invalid imports do not write and valid export remains available.
+
+A completed peer rate restore/update also wins over an already-pending refresh,
+even for deliberately older source timestamps. A new explicit Refresh remains
+available. This snapshot guard is optimistic, not a cross-tab storage lock.

@@ -17,15 +17,19 @@ const server = http.createServer((req,res) => {
   try {
     await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
     browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
-    const modes = process.env.AUTO_RESTORE_BASELINE ? ['discard'] : ['normal','throw','discard','corrupt','rollback','read','verify-read','file-normal','file-discard'];
+    const modes = process.env.AUTO_VIEW_BASELINE ? ['render'] : process.env.AUTO_RESTORE_BASELINE ? ['discard'] : ['normal','throw','discard','corrupt','rollback','read','verify-read','file-normal','file-discard','render'];
     for (const width of [320,390]) for (const mode of modes) {
       const context = await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
+      let committedProof = null;
       try {
         await context.route('https://**/*',route => route.abort());
         await context.addInitScript(({seed,chosen,rateSeed}) => {
+          if (!localStorage.getItem('review-auto-seeded')) {
           localStorage.setItem('travelfx.v1',JSON.stringify(seed));
           localStorage.setItem('travelfx.rates.v1',JSON.stringify(rateSeed));
           localStorage.setItem('auto-backup-v1:travelfx',JSON.stringify({enabled:false,slots:[{format:'local-auto-backup',version:1,app:'travelfx',seq:0,savedAt:'2026-12-08T00:00:00Z',data:chosen}]}));
+          localStorage.setItem('review-auto-seeded','yes');
+          }
           window.fetch = async () => { throw Error('Synthetic offline'); };
         },{seed,chosen,rateSeed});
         const page = await context.newPage(), errors = [];
@@ -48,6 +52,7 @@ const server = http.createServer((req,res) => {
             return set.call(this,key,value);
           };
         },mode.startsWith('file-')?mode.slice(5):mode);
+        if(mode==='render')await page.evaluate(()=>{window.render=()=>{throw Error('Synthetic postcommit view failure');};});
         const before = await page.evaluate(() => ({state:window.reviewRaw('travelfx.v1'),rates:window.reviewRaw('travelfx.rates.v1'),legacy:window.reviewRaw('auto-backup-v1:travelfx')}));
         const restore = async () => {
           page.once('dialog',dialog=>dialog.accept());
@@ -59,9 +64,20 @@ const server = http.createServer((req,res) => {
         const notice = page.locator('dialog [role="status"]');
         await page.waitForFunction(() => Boolean(document.querySelector('dialog [role="status"]').textContent));
         const message = await notice.textContent();
-        if(mode==='normal'||mode==='file-normal'){
-          assert.equal(message,'Backup restored.');
+        if(mode==='normal'||mode==='file-normal'||mode==='render'){
+          if(mode==='render'){
+            committedProof=await page.evaluate(()=>({savedAmount:JSON.parse(window.reviewRaw('travelfx.v1')).amount,modelAmount:state.amount,viewAmount:document.querySelector('#amountInput').value,writes:window.reviewWrites}));
+            assert.deepEqual(committedProof,{savedAmount:'201',modelAmount:'201',viewAmount:'137',writes:1});
+            assert.match(message,/Backup restored\..*view could not refresh.*Reload/i);
+          }else assert.equal(message,'Backup restored.');
           assert.deepEqual(JSON.parse(await page.evaluate(()=>window.reviewRaw('travelfx.v1'))),chosen);
+          if(mode==='render'){
+            assert.equal(await page.evaluate(()=>state.amount),'201');
+            await page.getByRole('button',{name:'Close',exact:true}).click();
+            await page.reload({waitUntil:'load'});
+            await page.waitForFunction(()=>document.querySelector('#amountInput').value==='201');
+            await page.evaluate(()=>window.reviewRaw=key=>localStorage.getItem(key));
+          }
           assert.equal(await page.locator('#amountInput').inputValue(),'201');
         } else {
           assert.doesNotMatch(message,/Backup restored\./,'Unverified automatic apply must not claim successful restore');
@@ -83,7 +99,7 @@ const server = http.createServer((req,res) => {
         assert.equal(await page.evaluate(()=>window.reviewRaw('auto-backup-v1:travelfx')),before.legacy);
         assert.deepEqual(errors,[]);
         results.push({width,mode,result:'pass'});
-      }catch(error){results.push({width,mode,result:'fail',error:error.message});process.exitCode=1;}
+      }catch(error){results.push({width,mode,result:'fail',error:error.message,committedProof});process.exitCode=1;}
       finally{await context.close();}
     }
   } finally {

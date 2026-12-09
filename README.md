@@ -122,9 +122,9 @@ CHROMIUM_PATH=/path/to/chromium node tests/release-readiness-ui.cjs
 ```
 
 The release test serves the prior published PR commit from the local Git object
-store (`57dfcd374ed8bf7c37299faed405f2c69caf34b0`) and the current working files
+store (`d2a630b6cb15723552f9962a0696f2c8b3ce8a20`) and the current working files
 at one localhost origin. Keep that commit available when running this check.
-It observes the real v13-to-v14 worker/controller/cache transition with populated
+It observes the real v14-to-v15 worker/controller/cache transition with populated
 synthetic settings, rate and older-recovery stores, then tests failed navigation,
 true offline startup, native and older automatic-file recovery, and keyboard
 focus return. It performs no GitHub write or production application request.
@@ -201,3 +201,9 @@ recovery slots are unchanged by this settings-only apply.
 ```sh
 CHROMIUM_PATH=/path/to/chromium node tests/automatic-restore-ui.cjs
 ```
+
+A verified automatic restore is not rolled back because its view fails to refresh.
+The adapter may return an optional `{warning: string}` committed outcome; both
+helper entry points keep **Backup restored** and append that reload guidance.
+Boolean/void apply results and all saved formats remain unchanged. Synchronous
+folder-preparation warnings remain separate from the completed local restore.

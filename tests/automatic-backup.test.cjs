@@ -110,3 +110,17 @@ for(const helper of ['auto-backup-files.js','auto-backup.js']){
   }finally{await new Promise(resolve=>setTimeout(resolve,0));dom.window.close();}
  });
 }
+
+for(const helper of ['auto-backup-files.js','auto-backup.js']){
+ test(helper+' keeps committed view warning separate from unreadable folder metadata',async()=>{
+  const {w,dom,file}=await app(undefined,{helper,metadata:'{unfinished',folderSupported:true});
+  try{
+   w.render=()=>{throw Error('Synthetic postcommit view failure');};
+   const message=await file(envelope(state));
+   assert.match(message,/^Backup restored\..*view could not refresh.*Reload/);
+   assert.deepEqual(JSON.parse(w.localStorage.getItem('travelfx.v1')),state);
+   assert.match(w.document.querySelector('dialog').textContent,/Auto Backup needs attention/);
+   assert.equal(w.localStorage.getItem('auto-backup-files-v2:travelfx'),'{unfinished');
+  }finally{dom.window.close();}
+ });
+}

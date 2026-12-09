@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{execFileSync}=require('node:child_process');
-const root=path.resolve(__dirname,'..'),old='57dfcd374ed8bf7c37299faed405f2c69caf34b0',oldFiles=new Map();
+const root=path.resolve(__dirname,'..'),old='d2a630b6cb15723552f9962a0696f2c8b3ce8a20',oldFiles=new Map();
 let stage='old',navigationFailure=false;
 const allowed=new Set(['index.html','service-worker.js','auto-backup-files.js','manifest.json','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png']);
 const types={'.html':'text/html','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
@@ -39,15 +39,15 @@ async function until(page,fn,label){const end=Date.now()+10000;while(Date.now()<
   const url=`http://127.0.0.1:${server.address().port}/currency/`;
   await page.goto(url,{waitUntil:'load'});
   await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload({waitUntil:'load'});
-  await until(page,async()=>Boolean(navigator.serviceWorker.controller)&&await caches.has('travelfx-v13'),'prior published v13 must control a cached shell');
+  await until(page,async()=>Boolean(navigator.serviceWorker.controller)&&await caches.has('travelfx-v14'),'prior published v14 must control a cached shell');
   assert.equal(await page.locator('#amountInput').inputValue(),'137.5');
   const before=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
   stage='new';
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
   await until(page,async()=>{
    const r=await navigator.serviceWorker.getRegistration(),keys=await caches.keys();
-   if(!keys.includes('travelfx-v14')||keys.includes('travelfx-v13')||r?.active?.state!=='activated'||navigator.serviceWorker.controller!==r.active)return false;
-   const html=await(await(await caches.open('travelfx-v14')).match('./index.html')).text();return html.includes('Nothing was restored.');
+   if(!keys.includes('travelfx-v15')||keys.includes('travelfx-v14')||r?.active?.state!=='activated'||navigator.serviceWorker.controller!==r.active)return false;
+   const html=await(await(await caches.open('travelfx-v15')).match('./index.html')).text();return html.includes('The view could not refresh.');
   },'new exact release must activate, control and cache its own new HTML');
   assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage))),before);
   navigationFailure=true;const fallback=await page.goto(url,{waitUntil:'load'});assert.equal(fallback.status(),200);
@@ -75,7 +75,7 @@ async function until(page,fn,label){const end=Date.now()+10000;while(Date.now()<
   assert.equal(await page.locator('#curSearch').evaluate(el=>el===document.activeElement),true);
   await page.keyboard.press('Escape');assert.equal(await page.locator('#curPickBtn').evaluate(el=>el===document.activeElement),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({result:'pass',engine:browser.version(),oldCommit:old,oldCache:'travelfx-v13',newCache:'travelfx-v14',checks:['real old published worker to actual new worker','new controller and cached HTML verified','populated settings/rates/legacy recovery bytes preserved','503 navigation startup uses healthy shell','true offline startup with cached conversion','native current download/import roundtrip offline','legacy automatic recovery retains source slots','offline320 keyboard/focus return','no pageerrors/overflow'],limits:['single Chromium engine','no physical device or native folder','no live provider traffic']}));
+  console.log(JSON.stringify({result:'pass',engine:browser.version(),oldCommit:old,oldCache:'travelfx-v14',newCache:'travelfx-v15',checks:['real old published worker to actual new worker','new controller and cached HTML verified','populated settings/rates/legacy recovery bytes preserved','503 navigation startup uses healthy shell','true offline startup with cached conversion','native current download/import roundtrip offline','legacy automatic recovery retains source slots','offline320 keyboard/focus return','no pageerrors/overflow'],limits:['single Chromium engine','no physical device or native folder','no live provider traffic']}));
   await context.close();
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

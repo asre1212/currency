@@ -783,7 +783,10 @@ read: () => Object.fromEntries(Object.keys(defaultState).map(key => [key, state[
         : "Backup could not be saved or fully recovered. Keep your backup and save a current copy before reloading or retrying.");
     }
     savedSettingsSnapshot = encoded; state = data; settingsUnreadable = false;
-    document.getElementById("settingsSaveFailure").hidden = true; render(); updateRatesMeta(); return true;
+    document.getElementById("settingsSaveFailure").hidden = true;
+    try { render(); updateRatesMeta(); }
+    catch { return {warning: "The view could not refresh. Reload the app to view your restored settings."}; }
+    return true;
   }
 });
 { const button = document.getElementById("autoBackupButton");

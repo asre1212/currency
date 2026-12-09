@@ -141,8 +141,10 @@
         if(!g.confirm('Restore '+name+' from this copy? It will replace the data this backup covers.'))return;
         const ok=await apply(data);
         if(ok===false)throw new Error('Restore did not complete successfully.');
+        // A warning describes a committed adapter outcome, not an apply failure.
+        const restored='Backup restored.'+(typeof ok?.warning==='string'?' '+ok.warning:'');
         capture(data);
-        issue='Backup restored.';update();
+        issue=restored;update();
       }catch(e){issue=e.message||'Unable to restore this copy.';update();}
     }
     function saveFile(item) {

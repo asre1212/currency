@@ -43,7 +43,9 @@ const server=http.createServer((request,response)=>{
      const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#exportJsonBtn').click()]);
      assert.equal(JSON.parse(fs.readFileSync(await download.path(),'utf8')).state.amount,'138');
      await page.evaluate(()=>window.reviewSaveMode='normal');
-     await page.getByRole('button',{name:'Retry saving',exact:true}).click();
+     const retry=page.getByRole('button',{name:'Retry saving',exact:true});
+     assert.ok((await retry.boundingBox()).height>=44,'Recovery control must retain the app-sized target');
+     await retry.focus();await page.keyboard.press('Enter');
      assert.equal(await page.locator('#settingsSaveFailure').isVisible(),false);
      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('travelfx.v1')).amount),'138');
      await page.reload({waitUntil:'load'});assert.equal(await page.locator('#amountInput').inputValue(),'138');
@@ -67,7 +69,7 @@ const server=http.createServer((request,response)=>{
      await select('failed-read.json','204');assert.match(await page.locator('#toast').textContent(),/Could not read backup file/);
      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('travelfx.v1')).amount),'202');
     }else{
-     const second=await context.newPage();await second.goto(page.url(),{waitUntil:'load'});
+     const second=await context.newPage();second.on('pageerror',error=>errors.push(error.message));await second.goto(page.url(),{waitUntil:'load'});
      await page.locator('.nav button[data-view="settings"]').click();await page.locator('#defTaxRate').fill('9');
      const saved=await page.evaluate(()=>localStorage.getItem('travelfx.v1'));
      await second.locator('#amountInput').fill('201');
@@ -79,7 +81,9 @@ const server=http.createServer((request,response)=>{
      await second.locator('.nav button[data-view="settings"]').click();
      const [download]=await Promise.all([second.waitForEvent('download'),second.locator('#exportJsonBtn').click()]);
      assert.equal(JSON.parse(fs.readFileSync(await download.path(),'utf8')).state.amount,'201');
-     await second.getByRole('button',{name:'Reload latest',exact:true}).click();
+     const reload=second.getByRole('button',{name:'Reload latest',exact:true});
+     assert.ok((await reload.boundingBox()).height>=44,'Conflict recovery control must retain the app-sized target');
+     await reload.focus();await second.keyboard.press('Enter');
      await second.waitForLoadState('load');
      await second.waitForFunction(()=>document.querySelector('#amountInput').value==='100');
      assert.equal(await second.locator('#defTaxRate').inputValue(),'9');
